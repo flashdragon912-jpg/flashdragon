@@ -285,3 +285,13 @@ dialog:has(.lesson)>.stack{margin-top:10px;gap:14px}
 .exerciseNote{color:#c4c4c4;font-size:.9rem}
 @media(max-width:360px){dialog:has(.lesson){padding:0 12px 12px}.phase button{font-size:.79rem;gap:4px}.steps li{font-size:.89rem;grid-template-columns:20px 1fr}}
 @media(max-height:520px){.photoStage{height:46dvh}}
+
+.weekBar{display:grid;width:100%;text-align:left;gap:9px;padding:13px 15px;background:#191919;border:1px solid #333;border-radius:4px;margin-top:8px;justify-content:stretch}
+.weekBar strong{font:500 1.03rem var(--display);text-transform:uppercase}
+.weekBar small,.weekHint{font-size:.8rem;color:#c1c1c1;font-weight:500}
+.weekBar svg{width:14px;height:14px}
+.ticks{display:flex;gap:4px}.ticks i{height:4px;flex:1;background:#444}.ticks .passed{background:#aaa}.ticks .now{background:var(--red)}
+.matrix{display:grid;grid-template-columns:repeat(6,1fr);font-size:clamp(.75rem,3.55vw,.9rem);text-align:center;font-variant-numeric:tabular-nums}
+.matrix>*{padding:5px 0;border-bottom:1px solid #333}.matrix b{color:#bbb}.matrix .low{background:#252525}.matrix .current{background:#f4f4f4;color:#101010;font-weight:700}
+.matrix .current:nth-child(6n+1){box-shadow:inset 4px 0 var(--red)}
+@media(max-width:370px){.weekBar{padding:10px}.weekBar strong{font-size:.9rem}}

@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-4');
+  const c=await caches.open('flashdragon-pwa-5');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -445,11 +445,109 @@ const letter=i=>'ABCD'[i]||'';
 const sorted=()=>[...db.logs].sort((a,b)=>b.day.localeCompare(a.day)||b.id-a.id);
 const lastGym=()=>sorted().find(l=>l.i<4);
 const next=()=>((lastGym()?.i??-1)+1)%4;
-const ladderOn=()=>db.program===2&&db.ladder;
-const exs=i=>plans[i].ex.map((e,j)=>i===1&&!j&&ladderOn()?{...e,n:5,r:'10/8/6/4/2',weight:'',tip:'Выбирай вес отдельно на каждой ступени. Не доводи подход до отказа. Для сравнения сохраняй глубину.'}:e);
+const ladderOn=()=>db.weekLadder===true;
+// Seven-day weeks and the rotating A–D schedule advance independently.
+// Each saved gym session carries the anchor for offline use and cloud restore.
+let early='',shownDay='';
+const wave=[
+ ['Вход', '3×5','3×5','3×7','3×5','2×5'],
+ ['Основа','3×6','3×5','3×8','3×5','2×5'],
+ ['Основа','4×5','3×5','3×7','3×5','2×5'],
+ ['Легче','3×5','2×5','2×7','2×5','2×4'],
+ ['Объём','4×6','3×6','3×8','3×5','2×5'],
+ ['Объём','4×6','3×6','4×7','3×5','2×5'],
+ ['Объём','4×5','4×5','4×7','3×5','2×5'],
+ ['Легче','3×5','2×5','2×6','2×4','2×4'],
+ ['Сила','3×4','3×4','3×6','3×4','2×5'],
+ ['Сила','4×4','3×4','3×6','3×4','2×5'],
+ ['Сила','4×3','3×4','3×5','3×3','2×4'],
+ ['Сила','3×3','3×3','3×5','3×3','2×4'],
+ ['Разгрузка','2×4','2×4','2×5','2×3','1×4']
+];
+const days=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
+const offset=(d,k)=>new Date(Date.parse(d)+86400000*k).toISOString().slice(0,10);
+const phaseOf=l=>Number.isInteger(l?.phase?.week)&&wave[l.phase.week-1]?l.phase:null;
+const phaseTitle=w=>'Неделя '+w+' / 13 · '+wave[w-1][0];
+const easy=w=>[4,8,13].includes(w);
+const reserve=w=>w===13?'4–5':easy(w)?'3–4':'2–3';
+function period(day=today()){
+ if(early===day)return {start:offset(day,-84),week:13};
+ const last=sorted().find(l=>l.i<4&&l.day<=day&&phaseOf(l));
+ const start=last?.phase.start;
+ const gap=last?days(day,last.day):0;
+ const elapsed=days(day,start);
+ if(!last||gap>14||!Number.isFinite(elapsed)||elapsed<0)return {start:day,week:1,fresh:true,reset:gap>14};
+ const startDay=offset(day,-(elapsed%91));
+ return {start:startDay,week:1+Math.floor((elapsed%91)/7)}
+}
+function mainIndex(i,j){return i>=4?-1:j===0?i:i===3&&j===1?4:-1}
+function exs(i,p=period()){
+ return plans[i].ex.map((e,j)=>{
+  if(i===4)return {...e};
+  if(i===1&&!j&&ladderOn()&&!easy(p.week))return {...e,n:5,r:'10/8/6/4/2',weight:'',tip:'Ручная лесенка. Подбирай вес на каждой ступени, сохраняя запас.'};
+  const k=mainIndex(i,j);
+  if(k<0)return {...e,n:p.week===13?Math.ceil(e.n/2):easy(p.week)?Math.max(1,e.n-1):e.n};
+  const [n,r]=wave[p.week-1][k+1].split('×');
+  return {...e,n:+n,r,tip:k===1?'Используй страховочные упоры. Сохраняй одинаковую глубину.':k===3?'Начинай каждый повтор из устойчивого положения.':e.tip}
+ })
+}
+function weekBar(p){
+ const w=p.week;
+ return btn('weeks',`<span class="row"><strong>${phaseTitle(w)}</strong><small>План ${ic('next')}</small></span><span class="ticks" aria-hidden="true">${wave.map((_,i)=>'<i class="'+(i===w-1?'now':i<w?'passed':'')+'"></i>').join('')}</span><span class="weekHint">${p.reset?'После перерыва начинаем заново. ':''}${w===13?'Меньше подходов и веса':easy(w)?'Снижаем объём':'Основные движения'} · запас ${reserve(w)}</span>`,'weekBar')
+}
+function weekView(){
+ const p=phaseOf(db.draft)||period(),w=p.week;
+ modal('План на 13 недель',`<p>${p.fresh?'Отсчёт начнётся с первой сохранённой силовой тренировки.':'Начало блока · '+date(p.start)} Каждые 7 дней меняется нагрузка. После пропуска продолжай со следующей буквы. Черновик сохраняет исходный план.</p>
+ <strong>${phaseTitle(w)} · запас ${reserve(w)}</strong>
+ <div class="matrix">${['Нед.','A','B','C','D','Лёгк.'].map(x=>'<b>'+x+'</b>').join('')}${wave.map((r,i)=>[i+1,...r.slice(1)].map(t=>'<span class="'+(i+1===w?'current':easy(i+1)?'low':'')+'">'+t+'</span>').join('')).join('')}</div>
+ <small>Подходы × повторы. A — жим, B — присед, C — жим с паузой, D — становая. Последняя колонка — лёгкий присед после тяги с запасом минимум 4 повтора.</small>
+ <p>1–3 · Основа. 5–7 · Объём. 9–12 · Сила. На неделях 4 и 8 снижаем объём. На 13-й сокращаем также вес и вспомогательные подходы. После неё начинается новый блок.</p>
+ <p>После перерыва более 14 дней в силовых план начнётся с первой недели. Даты и веса не меняют уже сохранённые результаты.</p>
+ ${!db.draft&&w!==13?btn('deload','Начать разгрузку раньше','secondary'):''}
+ ${early===today()?btn('undoEarly','Отменить досрочную разгрузку','secondary'):''}
+ ${btn('guide','Как выбирать вес','secondary')}${btn('close','Закрыть','primary')}`);dialog.scrollTop=0
+}
+function advice(e,plan,d=null){
+ const k=[bench,squat,plans[2].ex[0],dead,plans[3].ex[1]].findIndex(x=>x.name===e.name);
+ if(k<0||e.unit!=='кг'||e.r.includes('/')||d?.edit||d?.day===''||plan===4)return null;
+ const p=d?phaseOf(d):period();
+ if(!p)return null;
+ const w=p.week,day=d?.day||today(),low=easy(w),rir=k===4?4:2;
+ const manual=why=>({title:'Подбери вес по разминке',why});
+ const history=past(e,d).filter(l=>l.i===plan&&l.day<=day);
+ const regular=history.filter(l=>!easy(phaseOf(l)?.week));
+ const prev=regular[0]||history[0];
+ const last=history[0];
+ const light=(base,f,why)=>{
+  const kg=Math.floor(base*f/2.5)*2.5;
+  return kg>0?{kg,title:'Снизить нагрузку',why}:manual(why)
+ };
+ if(!prev){
+  if(last)return manual('Пока есть только облегчённые записи. Начни с лёгкого веса.');
+  const kg=num(e.weight);
+  if(!(kg>0))return manual('Запиши рабочие подходы и запас. Можно указать стартовый вес в настройках.');
+  return low?light(kg,w===13?.85:.95,'Лёгкая неделя. Оцени вес после разминки.'):
+   {kg,title:'Стартовый ориентир',why:'Из настроек. Снизь вес, если не остаётся '+(k===4?'4':'2–3')+' повтора в запасе.'}
+ }
+ const base=num(prev.sets[0].w);
+ if(!(base>0)||prev.sets.some(s=>num(s.w)!==base)||prev.lift.r.includes('/'))return manual('В записи разные веса или лесенка. Выбери нагрузку по ощущениям.');
+ const failed=l=>l.sets.some(s=>num(s.r)<Number(l.lift.r.split('–')[0])||s.z.trim()!==''&&num(s.z)<(easy(phaseOf(l)?.week)?Math.max(rir,3):rir));
+ if(days(day,prev.day)>21||p.reset)return manual('После перерыва начни легче и оцени запас.');
+ if(low)return light(base,w===13 ? .85 : .95,'От последнего рабочего веса '+fmt(base)+' кг. Оставь '+(k===4?'минимум 4':reserve(w))+' повтора в запасе.');
+ if(!regular.length)return manual('Пока есть только облегчённые записи. Начни с лёгкого веса.');
+ if(last!==prev&&failed(last))return manual('Облегчённая тренировка далась тяжело. Сегодня выбери вес легче.');
+ if(failed(prev)||+e.r>Math.min(...prev.sets.map(s=>num(s.r))))return light(base,.95,'Новая цель требует больше повторов или в прошлый раз было тяжело. Оцени запас после разминки.');
+ if(prev.sets.length!==prev.lift.n)return manual('Последняя тренировка записана не полностью. Проверь нагрузку на разминке.');
+ const qualified=l=>l&&l.sets.length===l.lift.n&&!l.lift.r.includes('/')&&l.sets.every(s=>num(s.w)===base&&num(s.r)>=Math.max(+e.r,Number(l.lift.r.split('–').at(-1)))&&s.z.trim()!==''&&num(s.z)>=rir);
+ const second=regular[1];
+ if(k!==4&&qualified(prev)&&qualified(second)&&e.n<=prev.lift.n&&days(day,prev.day)>0&&days(prev.day,second.day)>0&&days(prev.day,second.day)<=21&&base<=1997.5&&base>=25&&last===prev)
+  return {kg:base+2.5,title:'Можно прибавить 2,5 кг',why:'Две полные тренировки с '+fmt(base)+' кг и запасом минимум 2 повтора. Прибавка по самочувствию.'};
+ return {kg:base,title:'Ориентир по истории',why:k===4?'Лёгкий присед. Сохрани запас не менее 4 повторов.':'Сохрани вес, если хватает запаса. Отмечай запас в каждом подходе для расчёта прибавки.'}
+}
+
 const target=e=>e.r.includes('/')?'10 · 8 · 6 · 4 · 2':e.unit==='км'&&e.distance?e.r+' км':e.unit==='мин'||e.unit==='км'?e.r+' мин':e.n+' × '+e.r+(e.name===oneArm?' на руку':'');
 const marked=l=>l.items.flatMap(e=>e.sets.filter(s=>s.ok));
-const past=(e,d)=>sorted().filter(l=>l.id!==d?.id&&(!d||l.day<=d.day)).flatMap(l=>l.items.filter(z=>canonical(z.name)===canonical(e.name)&&z.unit===e.unit&&z.sets.some(s=>s.ok)).map(z=>({...l,sets:z.sets.filter(s=>s.ok)})));
+const past=(e,d)=>sorted().filter(l=>l.id!==d?.id&&(!d||l.day<=d.day)).flatMap(l=>l.items.filter(z=>canonical(z.name)===canonical(e.name)&&z.unit===e.unit&&z.sets.some(s=>s.ok)).map(z=>({...l,lift:z,sets:z.sets.filter(s=>s.ok)})));
 const fmt=x=>String(x).replace('.',',');
 const result=(s,e)=>e.unit==='мин'?s.r+' мин':e.unit==='км'?fmt(s.w)+' км за '+s.r+' мин':(e.unit==='+ кг'?'+':'')+fmt(s.w)+' × '+s.r+(e.name===oneArm?' на руку':'')+(s.z!==''?' (запас '+s.z+')':'');
 let tab=0, pick=db.draft?.i??next(), chosen=bench.name, minReps=1, timeout;
@@ -467,52 +565,25 @@ if(tab===0&&db.other.length){
 if(up)window.scrollTo(0,0);
 tick();
 }
-// Compare only the same programmed lift and rep scheme, never a ladder or a variant.
-function advice(e,plan,d=null){
-  const mainLift=[bench,squat,null,dead][plan];
-  if(!mainLift||e.name!==mainLift.name||e.unit!=='кг'||e.r!==mainLift.r||e.n!==mainLift.n||d?.edit||d?.day==='')return null;
-  const prior=sorted().filter(l=>l.id!==d?.id&&l.i===plan&&l.day<=(d?.day||today()))
-    .map(l=>({day:l.day,lift:l.items.find(z=>canonical(z.name)===canonical(e.name)&&z.unit===e.unit)}))
-    .filter(x=>x.lift).slice(0,2);
-  if(!prior.length)return {kg:mainLift.weight,title:'Стартовый ориентир',why:'После разминки оцени вес. Оставь 2–3 повтора в запасе, при необходимости возьми легче.'};
-  const limits=e.r.split('–').map(Number),floor=limits[0],goal=limits.at(-1);
-  const recent=prior[0],sets=recent.lift.sets,base=num(sets[0].w);
-  const comparable=x=>x.lift.n===e.n&&x.lift.r===e.r&&x.lift.sets.length===e.n&&x.lift.sets.every(s=>s.ok&&num(s.w)===base);
-  const complete=x=>comparable(x)&&x.lift.sets.every(s=>num(s.r)>=goal&&s.z.trim()!==''&&num(s.z)>=2);
-  const manual=why=>({title:'Подбери вес по разминке',why});
-  if(!comparable(recent)||base<=0)return manual('В прошлый раз была другая схема, неполная запись или разные веса. Для расчёта нужны все три рабочих подхода с одним весом.');
-  const gap=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000;
-  if(gap(d?.day||today(),recent.day)>21)return manual('Перерыв больше трёх недель. Начни легче и оцени запас.');
-  if(sets.some(s=>num(s.r)<floor||s.z.trim()!==''&&num(s.z)<2)){
-    return manual('В прошлый раз не хватило повторов или запаса. Попробуй легче, сохраняя технику и 2–3 повтора в запасе.');
-  }
-  const repeat=why=>({kg:base,title:'Повторить вес',why});
-  if(sets.some(s=>s.z.trim()===''))return repeat('Для прибавки запиши запас во всех трёх подходах. Если было тяжело, снизь вес.');
-  if(!complete(recent))return repeat('Сначала дойди до 3 × '+goal+' с запасом хотя бы 2 повтора в каждом подходе.');
-  if(prior.length<2||!complete(prior[1])||gap(recent.day,prior[1].day)<1||gap(recent.day,prior[1].day)>21)
-    return repeat('Ещё раз выполни 3 × '+goal+' с запасом от 2 повторов и стабильной техникой.');
-  if(d?.day===recent.day)return repeat('Сегодня ты уже работал с этим весом. Оцени прибавку в другой день.');
-  if(base<25||base>1997.5)return manual('Выбери минимальный доступный шаг, если техника стабильна.');
-  return {kg:Math.round((base+2.5)*100)/100,title:'Можно прибавить 2,5 кг',why:'Дважды подряд по 3 × '+goal+' или больше на '+fmt(base)+' кг с запасом от 2 повторов. Прибавляй только при уверенной технике.'};
-}
 function suggestion(a,i=null){
   if(!a)return '';
   return `<div class="suggestion"><div class="row"><strong>${a.title}</strong>${a.kg?`<b>${fmt(a.kg)} кг</b>`:''}</div>
   <p>${a.why}</p>${a.kg&&i!==null?btn('usekg','Подставить '+fmt(a.kg)+' кг','secondary',i):''}</div>`
 }
 function noteFor(e,a){
-  if(!a)return e.tip;
+  if(!a||![bench.name,squat.name,dead.name].includes(e.name))return e.tip;
   if(e.name===bench.name)return 'Жми со страховкой. Сохраняй одинаковую амплитуду.';
   if(e.name===squat.name)return 'Разомнись в раме со страховочными упорами. Сохраняй одинаковую глубину.';
   return 'Тяга идёт первой. Начинай каждое повторение с устойчивого положения.';
 }
 function compactGoal(e,j){
-  const a=j===0?advice(e,pick):null;
+  const a=mainIndex(pick,j)>=0?advice(e,pick):null;
   if(!a&&e.weight&&!past(e).length)return target(e)+' · '+fmt(e.weight)+' кг';
 return target(e)+(a?.kg?' · '+fmt(a.kg)+' кг':'');
 }
 
 function home(){
+ shownDay=today();
  const p=plans[pick],list=exs(pick),off=pick===4,prev=lastGym(),nextD=prev?new Date(prev.day+'T12:00:00'):null;
  if(nextD)nextD.setDate(nextD.getDate()+2);
  const total=list.reduce((s,e)=>s+e.n,0);
@@ -528,11 +599,12 @@ function home(){
  <h2>${p.hero}</h2>
  <p>${off?'По самочувствию':list.length+(list.length===4?' упражнения':' упражнений')+' <b>·</b> '+total+' подходов'}</p></div>
  ${btn('start',(off?'Записать активность':'Начать тренировку')+ic('arrow'),'primary')}</section>
+ ${off?'':weekBar(period())}
  <div class="cycle" role="group" aria-label="Выбор тренировки">${plans.slice(0,4).map((q,i)=>`<button data-a="pick" data-v="${i}" aria-label="${letter(i)} · ${q.title}" aria-pressed="${pick===i}" class="${pick===i?'on':''}"><b>${letter(i)}</b><small>${q.short}</small></button>`).join('')}</div>
  <div class="nextup">${nextD?'По плану &nbsp; '+letter(next())+' · '+nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'Зал через день · 4 тренировки за 8 дней'}</div></div>
  <section class="roster"><div class="row heading"><h2>${off?'Активности':'Упражнения'}</h2>${btn('guide','План на 8 дней'+ic('next'),'text')}</div>
  ${list.map((e,j)=>btn('info',`<span class="num">0${j+1}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('frame').replace('<svg ','<svg class="formIcon" ')}`,'planRow',j)).join('')}
- ${pick===1?btn('ladder',ladderOn()?'Вернуть 3 × 5':'Выбрать лесенку 10–8–6–4–2','secondary ladder'):''}
+ ${pick===1&&!easy(period().week)?btn('ladder',ladderOn()?'Вернуть присед по неделям':'Вместо плана · лесенка 10–8–6–4–2','secondary ladder'):''}
  ${rest!=null?`<div class="recovery">${ic('run')}<div><small>День 0${rest*2+2} · Восстановление</small>${restDays[rest]}</div></div>`:''}</section></div>
  <section class="summary row"><h2>За 30 дней</h2><div><b>${sessions.length}</b> Силовых</div><div><b>${sessions.reduce((s,l)=>s+marked(l).length,0)}</b> Подходов</div>${btn('report','Отчёт'+ic('arrow'),'text')}</section>`
 }
@@ -551,9 +623,10 @@ function guide(){modal('План на 8 дней',`<p>Иди по кругу A, 
 <h3>Ориентиры на старте</h3><p>Проверь начальные веса в настройках. Подсказки можно менять.
 </p>
 <h3>Как выбрать вес</h3><p>Разомнись, постепенно подводя вес к рабочему. В плане только рабочие подходы. Пробные веса можно снизить. Оставляй 2–3 чистых повтора в запасе. Отдыхай 3–5 минут в основных упражнениях и около 2 минут в остальных.</p>
-<h3>Когда прибавлять</h3><p>Если два раза подряд во всех подходах дошёл до верхней границы с запасом хотя бы 2 повтора и стабильной техникой, попробуй добавить 2,5 кг на штангу. Подсказка доступна в жиме A, приседе B по схеме 3 × 5 и тяге D. Заполняй «Запас» после каждого подхода. Кнопка «Подставить» меняет только пустые поля веса. Для гантелей и блоков бери минимальный шаг. При потере техники снизь вес.</p>
-<h3>Присед</h3><p>Первые два круга оставь 3 × 5 с запасом. Не проверяй 120 кг на максимум. Снимай первый рабочий подход сбоку, отмечай глубину, сон и усталость в заметках. При резком необъяснимом падении силы прерви тренировку и обратись к врачу.</p>
-<h3>Спина</h3><p>В A и C суммарно 12 прямых подходов тяг и подтягиваний за цикл. Сравнивай результаты при одинаковой амплитуде.</p>
+<h3>Рабочий вес</h3><p>Пять основных движений считаются отдельно. Записывай вес, повторы и запас каждого подхода. Прибавка 2,5 кг возможна после двух полных занятий на одном весе с запасом от 2. Для лёгкого приседа прибавки нет. При нехватке повторов или запаса ориентир снижается. «Подставить» заполняет только пустые поля.</p>
+<h3>Разгрузка</h3><p>На 4-й и 8-й неделях ориентир на 5% ниже, на 13-й — на 15%, с округлением вниз до 2,5 кг. Для вспомогательных упражнений уменьши нагрузку по ощущениям. При боли остановись.</p>
+<h3>Присед</h3><p>Лесенка заменяет недельную схему приседа до отключения, кроме облегчённых недель. Не проверяй 120 кг на максимум. Снимай первый рабочий подход сбоку, отмечай глубину, сон и усталость в заметках. При резком необъяснимом падении силы прерви тренировку и обратись к врачу.</p>
+<h3>Спина</h3><p>В обычные недели в A и C суммарно 12 прямых подходов тяг и подтягиваний за цикл. Сравнивай результаты при одинаковой амплитуде.</p>
 ${btn('close','Понятно','primary')}`)}
 // Technique cues are presentation data. They are never part of a training record.
 const forms=new Map();
@@ -676,7 +749,7 @@ function showFrame(i){
 function info(j,inProgress=false){
  const e=inProgress?db.draft?.items[j]:exs(pick)[j];
  if(!e)return;
- const prev=past(e,inProgress?db.draft:null)[0],a=!inProgress&&j===0?advice(e,pick):null;
+ const prev=past(e,inProgress?db.draft:null)[0],a=!inProgress&&mainIndex(pick,j)>=0?advice(e,pick):null;
  const tip=noteFor(e,a);
  modal(esc(e.name),`${techniqueFor(e)||'<h3>'+esc(target(e))+'</h3>'}
  ${suggestion(a)}${tip?'<p class="exerciseNote">'+esc(tip)+'</p>':''}
@@ -687,19 +760,22 @@ function info(j,inProgress=false){
 
 const empty=()=>({w:'',r:'',z:'',ok:false});
 const item=e=>({...e,sets:Array.from({length:e.n},empty)});
-function start(){db.draft={cycle:2,i:pick,id:Date.now(),day:today(),note:'',body:'',items:exs(pick).map(item)};save();render(true)}
+function start(){
+ if(shownDay!==today()){render();return toast('План обновлён на сегодня. Проверь нагрузку.')}
+ const phase=pick<4?period():null;
+ db.draft={phase,cycle:2,i:pick,id:Date.now(),day:today(),note:'',body:'',items:exs(pick).map(item)};if(phase)early="";save();render(true)}
 function unitLabel(e){return e.unit==='км'||e.unit==='мин'?'Мин':'Повт.'}
 function field(i,j,k,value,ph,label){
 return `<input inputmode="${k==='w'?'decimal':'numeric'}" autocomplete="off" maxlength="7" aria-label="${label}, подход ${j+1}" data-field="${i},${j},${k}" placeholder="${esc(ph)}" value="${esc(value)}">`}
 function active(){
 const d=db.draft;
 return `<div class="narrow">${top(d.edit?'Правка записи':(d.i<4?letter(d.i)+' · ':'')+titleFor(d),btn('cancel',d.edit?'Отмена':'Сбросить','text'))}
-<div class="stack"><div class="box stack">
+<div class="stack">${phaseOf(d)?weekBar(d.phase):''}<div class="box stack">
 <div class="row split"><label>Дата<input id="day" type="date" max="${today()}" value="${esc(d.day)}"></label><label>Вес тела, кг<input id="body" inputmode="decimal" maxlength="6" placeholder="По желанию" value="${esc(d.body)}"></label></div>
 <p class="tight">${d.i===4?'Выбери любые активности. Для бега укажи километры и минуты.':'Серые цифры — подсказки. Впиши вес и повторы, затем нажми ✓. «Запас» — сколько повторов ещё мог бы сделать. Можно пропустить.'}</p>
 <div class="row"><strong id="counter">${counter()}</strong>${btn('rest',ic('timer')+restName(),'text')}</div><div class='track'><i style='width:${donePct(d)}%'></i></div></div>
 ${d.items.map((e,i)=>{
-const a=i===0?advice(e,d.i,d):null;
+const a=mainIndex(d.i,i)>=0?advice(e,d.i,d):null;
 const time=e.unit==='мин', cardio=time||e.unit==='км', prev=past(e,d)[0];
 return `<section class="box ex"><div class="row"><h3>${forms.has(canonical(e.name))?btn('demo','<span>'+esc(e.name)+'<small>'+ic('frame')+'Техника</small></span>','demo',i):esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div>
 <div class="muted">${esc(noteFor(e,a))}</div>
@@ -755,7 +831,7 @@ if(!el.hidden)el.innerHTML=`<div class="row"><strong>${t>0?'Отдых '+clock(t
 setInterval(tick,1000);
 function rest(){modal('Таймер отдыха',`<p>Запускается после галочки в зале. Отсчёт виден в приложении, без фоновых уведомлений.</p>${[0,60,90,120,180,240,300].map(n=>btn('setrest',n?clock(n):'Отключить',db.rest===n?'primary':'secondary',n)).join('')}`)}
 function historyPage(){
-return `<div class="narrow">${top('История',btn('export','Скачать копию','alt'))}<div class="stack">${sorted().map(l=>`<article class="box stack"><div class="row"><div><small>${date(l.day)} ${l.body?' · '+esc(l.body)+' кг':''}</small><h2>${letter(l.i)} ${titleFor(l)}</h2></div>${btn('edit','Изменить','text',l.id)}</div>
+return `<div class="narrow">${top('История',btn('export','Скачать копию','alt'))}<div class="stack">${sorted().map(l=>`<article class="box stack"><div class="row"><div><small>${date(l.day)} ${phaseOf(l)?' · '+phaseTitle(l.phase.week):''} ${l.body?' · '+esc(l.body)+' кг':''}</small><h2>${letter(l.i)} ${titleFor(l)}</h2></div>${btn('edit','Изменить','text',l.id)}</div>
 ${l.items.map(e=>`<div class="entry"><strong>${esc(e.name)}</strong><p>${e.sets.map(s=>esc(result(s,e))).join(' · ')}</p></div>`).join('')}
 ${l.note?`<p class="note">${esc(l.note)}</p>`:''}
 <div class="row"><small>Отмечено · ${marked(l).length}</small>${btn('del','Удалить','text',l.id)}</div></article>`).join('')||emptyPage('Здесь будут завершённые тренировки, заметки и результаты каждого подхода.')}</div></div>`
@@ -787,11 +863,11 @@ ${records.length?`<div class="row"><div><small>Последний раз</small>
 ${chart(series.map(l=>l.val))}
 ${series.length>1?`<small>По тренировкам · ${date(series[0].day)} — ${date(series.at(-1).day)}</small>`:''}
 ${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${body?fmt(l.val)+' кг':esc(result(l.best,e))}</strong></div>`).join('')}`:'<p>Нет подходящих записей. Сохрани тренировку или измени выбор.</p>'}
-</div><div class="box stack"><h2>Спина за 8 дней</h2><div class="stat">${db.logs.filter(l=>(Date.parse(today())-Date.parse(l.day))<8*86400000).flatMap(l=>l.items.filter(e=>backExercises.has(canonical(e.name))).flatMap(e=>e.sets)).length} <span class="muted">подходов из 12 по плану</span></div><p class="tight">Подтягивания, тяга гантели, верхний и горизонтальный блоки. Подход на обе руки считается один раз. Старые подходы с упором грудью тоже учтены.</p></div></div></div>`
+</div><div class="box stack"><h2>Спина за 8 дней</h2><div class="stat">${db.logs.filter(l=>(Date.parse(today())-Date.parse(l.day))<8*86400000).flatMap(l=>l.items.filter(e=>backExercises.has(canonical(e.name))).flatMap(e=>e.sets)).length} <span class="muted">подходов за период</span></div><p class="tight">Подтягивания, тяга гантели, верхний и горизонтальный блоки. Подход на обе руки считается один раз. Старые подходы с упором грудью тоже учтены.</p></div></div></div>`
 }
 
 function options(){
-modal('Настройки',`${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
+modal('Настройки',`${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
 ${btn('guide','Программа и прибавка веса','secondary')}
 ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное сохранение','secondary')}<p>Нажми «Облачное сохранение», чтобы подключить GitHub. Независимую копию можно сохранить в «Файлы».</p>
 ${btn('report','Отчёт за месяц','primary')}
@@ -814,7 +890,7 @@ rows.push(name+' — '+entries[0]+(entries.length>1?' → '+entries.at(-1):'')+'
 }
 rows.push('','ВСЕ ПОДХОДЫ');
 for(const l of logs){
-rows.push('',l.day+' · '+letter(l.i)+' '+titleFor(l)+(l.body?' · '+l.body+' кг':''));
+rows.push('',l.day+' · '+letter(l.i)+' '+titleFor(l)+(phaseOf(l)?' · '+phaseTitle(l.phase.week):'')+(l.body?' · '+l.body+' кг':''));
 for(const e of l.items)rows.push(e.name+' — '+e.sets.map(s=>result(s,e)).join(' / '));
 if(l.note)rows.push('Заметка — '+l.note);
 }
@@ -837,7 +913,7 @@ save()
 });
 document.addEventListener('change',ev=>{
 const el=ev.target;
-if(el.id==='day'&&db.draft){db.draft.day=el.value;save();render()}
+if(el.id==='day'&&db.draft){if(el.value&&phaseOf(db.draft)&&!db.draft.edit)db.draft.phase.start=offset(el.value,-7*(db.draft.phase.week-1)-Math.max(0,days(db.draft.day,db.draft.phase.start)%7||0));db.draft.day=el.value;save();render()}
 if(el.id==='period')report(el.value);
 if(el.id==='choose'){chosen=el.value;minReps=1;render()}
 if(el.id==='reps'){minReps=+el.value;render()}
@@ -860,14 +936,17 @@ case 'resume':{
 const draft=db.other.find(l=>l.id===n);if(!draft){dialog.close();break}
 db.other=db.other.filter(l=>l.id!==n);if(db.draft)db.other.push(db.draft);db.draft=draft;db.until=0;save();dialog.close();render(true);break}
 
-case 'guide':guide();break;
+case 'weeks':weekView();break;
+case 'deload':modal('Начать разгрузку?',`<p>Следующая силовая сегодня откроется по схеме 13-й недели. Через 7 дней начнётся новый блок. До старта выбор можно отменить, при перезагрузке он сбросится.</p>${btn('early','Выбрать разгрузку','primary')}${btn('weeks','Назад','secondary')}`);break;
+case 'early':case 'undoEarly':early=a==='early'?today():'';dialog.close();render();break;
+case 'guide':guide();dialog.scrollTop=0;break;
 case 'close':dialog.close();break;
 case 'pick':pick=n;render();if(ev.detail===0)main.querySelector('.cycle .on')?.focus({preventScroll:true});break;
 case 'info':info(n);break;
 case 'demo':info(n,true);break;
 case 'phase':showFrame(n);break;
 case 'flip':showFrame(dialog.querySelector('.photoStage img').hidden?0:1);break;
-case 'ladder':db.ladder=!ladderOn();db.program=2;save();render();break;
+case 'ladder':db.weekLadder=!ladderOn();db.ladder=db.weekLadder;db.program=2;save();render();break;
 case 'start':start();break;
 case 'mark':mark(b,...v.split(',').map(Number));break;
 case 'more':d.items[n].sets.push(empty());save();render();break;
@@ -915,6 +994,7 @@ if(navigator.share){try{await navigator.share({text:$('#report').value,title:'Fl
 case 'copy':try{await native('copy',{text:$('#report').value});$('#msg').textContent='Текст скопирован'}catch{$('#report').select();$('#msg').textContent='Выбери «Скопировать» для выделенного текста.'}break;
 }
 });
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!db.draft&&tab===0&&shownDay!==today()&&!dialog.open)render()});
 render();
 cacheFD();startCloud();
 
