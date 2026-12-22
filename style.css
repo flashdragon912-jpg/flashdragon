@@ -257,3 +257,31 @@ body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 @keyframes reveal{from{opacity:.42}}
 }
 @media(hover:hover){.primary:hover{background:#dadada}.planRow:hover strong,.heading .text:hover,.cycle button:hover{color:white}.planRow:hover .num{color:var(--red)}.planRow:hover svg,.hero .primary:hover svg{transform:translateX(4px)}}
+
+.roster .planRow>.formIcon{color:#aaa;width:21px;height:21px}
+.ex .demo{justify-content:flex-start;gap:7px;min-height:44px;text-align:left;line-height:1.28;letter-spacing:-.025em}
+.demo svg{width:19px;height:19px;color:#d4d4d4}
+.ex .demo small{display:flex;align-items:center;color:#bbb;gap:5px;font-size:.81rem;margin:5px 0 0;font-weight:550;letter-spacing:0}
+dialog:has(.lesson){width:min(490px,96%);padding:0 18px 18px;max-height:91dvh;scrollbar-width:thin}
+dialog:has(.lesson)>.row{position:sticky;top:0;background:#131313;z-index:2;padding:12px 0 9px;border-bottom:1px solid var(--line)}
+dialog:has(.lesson) h2{font-size:clamp(1.3rem,5.5vw,1.58rem);overflow-wrap:anywhere}
+dialog:has(.lesson)>.stack{margin-top:10px;gap:14px}
+.lesson>.row{margin-bottom:10px;align-items:center;flex-wrap:wrap;gap:6px}
+.lesson>.row strong{font-size:.77rem;letter-spacing:.13em;text-transform:uppercase}
+.lesson .tag{font-variant-numeric:tabular-nums;font-size:.83rem}
+.photoStage{display:flex;width:100%;position:relative;background:#050505;height:clamp(145px,53vw,288px);overflow:hidden;border-radius:4px 4px 0 0}
+.photoStage img{width:100%;height:100%;object-fit:contain;filter:grayscale(1) contrast(1.05) brightness(1.12)}
+.photoStage .count,.photoStage svg{position:absolute;background:#090909c9;border:1px solid #fff3;border-radius:3px}
+.photoStage .count{top:9px;left:9px;padding:4px 8px;letter-spacing:.1em;font-size:.7rem;font-variant-numeric:tabular-nums}
+.photoStage svg{right:7px;width:28px;height:35px;padding:5px}
+.phase{display:flex;background:#202020}
+.phase button{flex:1;gap:7px;min-height:47px;font-size:.89rem;color:var(--gray);border-bottom:2px solid #333}
+.phase button[aria-pressed=true]{border-bottom-color:var(--red);background:#292929;color:white}
+.phase b{font:500 1rem var(--display)}
+.steps{list-style:none;padding:0;counter-reset:phase;margin:15px 0}
+.steps li{display:grid;grid-template-columns:24px 1fr;color:#eee;font-size:.94rem;line-height:1.43;gap:6px;margin-top:12px}
+.steps li:before{counter-increment:phase;content:counter(phase,decimal-leading-zero);color:var(--gray);font:500 .98rem var(--display)}
+.attention{border-left:3px solid var(--red);background:#222;color:#efefef;font-size:.9rem;padding:11px 13px}
+.exerciseNote{color:#c4c4c4;font-size:.9rem}
+@media(max-width:360px){dialog:has(.lesson){padding:0 12px 12px}.phase button{font-size:.79rem;gap:4px}.steps li{font-size:.89rem;grid-template-columns:20px 1fr}}
+@media(max-height:520px){.photoStage{height:46dvh}}

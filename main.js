@@ -2,6 +2,7 @@
 'use strict';
 const $=q=>document.querySelector(q), main=$('main'), dialog=$('dialog');
 const icons={
+frame:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5M16 8a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0',
 arrow:'M3 12h17M13 5l7 7-7 7',
 home:'M3 10 12 3l9 7v11h-6v-8H9v8H3z',
 gym:'M2 9v6M5 6v12M8 8v8M2 12h20M16 8v8M19 6v12M22 9v6',
@@ -43,8 +44,7 @@ const plans=[
    squat,
    E('Жим гантелей сидя',3,'6–10','db','Указывай вес одной гантели.'),
    E('Сгибание ног сидя',3,'10–12','row','Настрой валик и прижми бёдра к сиденью. Возвращай вес плавно.'),
-   E('Махи гантелями в стороны',3,'12–15','db','Указывай вес одной гантели. Выполняй без раскачки.'),
-   E('Подъёмы на носки стоя',2,'12–15','squat','Не пружинь в нижней точке. Без дополнительного веса укажи 0 кг.')
+   E('Махи гантелями в стороны',3,'12–15','db','Указывай вес одной гантели. Выполняй без раскачки.')
  ]},
  {title:'Объёмный жим и спина',hero:'Жим<br>и спина',short:'Объём',sub:'Жим с паузой',ex:[
    E('Жим лёжа с паузой',3,'6–8','bench','Пауза 1 секунду на груди. Сохраняй запас в 2 повтора.',baseKG[3]||''),
@@ -56,7 +56,7 @@ const plans=[
  {title:'Становая и ноги',hero:'Тяга<br>и ноги',short:'Тяга',sub:'Становая тяга',ex:[
    dead,
    E('Лёгкий присед',2,'5','squat','Оставь 4 повтора в запасе. Если после тяги не получается сохранить технику, пропусти.',baseKG[4]||''),
-   E('Жим ногами',3,'10–12','squat','Выбирай комфортную глубину, сохраняя таз и спину на опоре. Сравнивай вес на одном и том же тренажёре.'),
+   E('Разгибания ног в тренажёре',3,'10–12','squat','Запиши вес по шкале тренажёра. Начни с лёгкой нагрузки и оставь 2–3 повтора в запасе.'),
    E('Разведения на заднюю дельту',3,'12–15','db','Указывай вес одной гантели.'),
    E('Разгибание рук на блоке',3,'10–12','row')
  ]},
@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-3');
+  const c=await caches.open('flashdragon-pwa-4');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -526,12 +526,12 @@ function home(){
  <div class="eyebrow">${off?'Вне зала':'День 0'+(2*pick+1)+' / 08'}</div>
  <div class="caption"><div class="edition">${off?'Восстановление':letter(pick)+' &nbsp; / &nbsp; '+p.sub}</div>
  <h2>${p.hero}</h2>
- <p>${off?'По самочувствию':list.length+' упражнений <b>·</b> '+total+' подходов'}</p></div>
+ <p>${off?'По самочувствию':list.length+(list.length===4?' упражнения':' упражнений')+' <b>·</b> '+total+' подходов'}</p></div>
  ${btn('start',(off?'Записать активность':'Начать тренировку')+ic('arrow'),'primary')}</section>
  <div class="cycle" role="group" aria-label="Выбор тренировки">${plans.slice(0,4).map((q,i)=>`<button data-a="pick" data-v="${i}" aria-label="${letter(i)} · ${q.title}" aria-pressed="${pick===i}" class="${pick===i?'on':''}"><b>${letter(i)}</b><small>${q.short}</small></button>`).join('')}</div>
  <div class="nextup">${nextD?'По плану &nbsp; '+letter(next())+' · '+nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'Зал через день · 4 тренировки за 8 дней'}</div></div>
  <section class="roster"><div class="row heading"><h2>${off?'Активности':'Упражнения'}</h2>${btn('guide','План на 8 дней'+ic('next'),'text')}</div>
- ${list.map((e,j)=>btn('info',`<span class="num">0${j+1}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('next')}`,'planRow',j)).join('')}
+ ${list.map((e,j)=>btn('info',`<span class="num">0${j+1}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('frame').replace('<svg ','<svg class="formIcon" ')}`,'planRow',j)).join('')}
  ${pick===1?btn('ladder',ladderOn()?'Вернуть 3 × 5':'Выбрать лесенку 10–8–6–4–2','secondary ladder'):''}
  ${rest!=null?`<div class="recovery">${ic('run')}<div><small>День 0${rest*2+2} · Восстановление</small>${restDays[rest]}</div></div>`:''}</section></div>
  <section class="summary row"><h2>За 30 дней</h2><div><b>${sessions.length}</b> Силовых</div><div><b>${sessions.reduce((s,l)=>s+marked(l).length,0)}</b> Подходов</div>${btn('report','Отчёт'+ic('arrow'),'text')}</section>`
@@ -555,11 +555,136 @@ function guide(){modal('План на 8 дней',`<p>Иди по кругу A, 
 <h3>Присед</h3><p>Первые два круга оставь 3 × 5 с запасом. Не проверяй 120 кг на максимум. Снимай первый рабочий подход сбоку, отмечай глубину, сон и усталость в заметках. При резком необъяснимом падении силы прерви тренировку и обратись к врачу.</p>
 <h3>Спина</h3><p>В A и C суммарно 12 прямых подходов тяг и подтягиваний за цикл. Сравнивай результаты при одинаковой амплитуде.</p>
 ${btn('close','Понятно','primary')}`)}
-function info(j){
-const e=exs(pick)[j], prev=past(e)[0],a=j===0?advice(e,pick):null;
-modal(e.name,`<h3>${target(e)}</h3>${suggestion(a)}<p>${noteFor(e,a)||'Подбери вес с запасом 2 повтора. Сохраняй одинаковую амплитуду.'}</p>
-${prev?'<h3>Последний раз · '+date(prev.day)+'</h3>'+prev.sets.map(s=>esc(result(s,e))).join('<br>'):''}
-${btn('close','К тренировке','secondary')}`)}
+// Technique cues are presentation data. They are never part of a training record.
+const forms=new Map();
+function movement(day,index,pair,first,second,setup,motion,caution){
+ forms.set(plans[day].ex[index].name,{pair,first,second,setup,motion,caution})
+}
+movement(0,0,0,'Старт','У груди',
+ 'Поставь стопы на пол, сведи лопатки. Обхвати гриф большим пальцем и удерживай его над плечами.',
+ 'Опусти гриф к нижней части груди. Держи кисти над локтями. Выжми гриф вверх и чуть назад, к исходной точке.',
+ 'Используй страховочные упоры или помощь страхующего. Не отбивай гриф от груди.');
+movement(0,1,1,'Вис','Подтягивание',
+ 'Закрепи вес на поясе. Возьмись за перекладину прямым хватом чуть шире плеч, погаси раскачку.',
+ 'Потяни локти вниз к бокам. Подтянись, сохраняя шею в нейтральном положении. Плавно опустись.',
+ 'Не подбрасывай груз ногами. Если теряешь контроль, снизь отягощение.');
+movement(0,2,2,'Опора','Тяга',
+ 'Упрись ладонью и коленом в скамью. Вторая стопа на полу, гантель под плечом, спина ровная.',
+ 'Веди локоть к тазу, затем плавно опусти гантель. Выполни повторы и поменяй сторону.',
+ 'Держи таз и грудную клетку ровно, не разворачивайся вслед за локтем.');
+movement(0,3,3,'У плеч','Жим',
+ 'Установи небольшой наклон скамьи. Упрись стопами в пол, прижми лопатки к спинке. Кисти над локтями.',
+ 'Жми гантели вверх над верхней частью груди. Опускай их плавно до комфортной глубины.',
+ 'Не сталкивай гантели и не отрывай таз от скамьи.');
+movement(0,4,4,'Старт','Сгибание',
+ 'Возьмись за удобные изгибы грифа ладонями вверх. Стой устойчиво, локти держи у корпуса.',
+ 'Согни руки, подними гриф к плечам и плавно опусти. Держи запястья ровно.',
+ 'Если для подъёма приходится отклоняться назад, уменьши вес.');
+movement(1,0,5,'Стойка','Внизу',
+ 'Отрегулируй страховочные упоры. Положи гриф на мышцы верха спины, плотно упрись всей стопой. Напряги корпус.',
+ 'Сгибай колени и тазобедренные суставы вместе. Колени идут по направлению носков. Поднимись, сохраняя равновесие над серединой стопы.',
+ 'Приседай до глубины, на которой сохраняешь контроль. Не проверяй максимум без страховки.');
+movement(1,1,6,'У плеч','Жим',
+ 'Прижми спину к почти вертикальной спинке скамьи. Гантели на уровне плеч, локти немного впереди корпуса.',
+ 'Выжми гантели вверх над плечами. Медленно вернись к старту, удерживая предплечья вертикально.',
+ 'Сохраняй опору стопами. Не усиливай прогиб в пояснице, чтобы дожать вес.');
+movement(1,2,7,'Настройка','Сгибание',
+ 'Совмести колени с осью тренажёра. Зафиксируй бёдра, помести нижний валик сзади чуть выше пяток.',
+ 'Потяни пятки вниз и под сиденье. На мгновение задержись и плавно разогни ноги.',
+ 'Держи таз на сиденье и не бросай груз при возвращении.');
+movement(1,3,8,'Старт','Подъём',
+ 'Возьми гантели, слегка согни локти. Держи руки чуть впереди линии корпуса.',
+ 'Разведи руки в стороны примерно до уровня плеч. Плавно опусти, сохраняя угол в локтях.',
+ 'Не раскачивай корпус и не поднимай плечи к ушам.');
+movement(2,0,26,'Старт','Пауза 1 с',
+ 'Настрой страховку. Сведи лопатки, упрись стопами в пол. Сними штангу и удерживай над плечами.',
+ 'Мягко коснись грифом груди. Остановись на одну секунду, сохраняя напряжение, затем выжми гриф вверх.',
+ 'Не расслабляйся в паузе и не вдавливай гриф в грудь.');
+movement(2,1,10,'Старт','К груди',
+ 'Закрепи бёдра под валиком. Возьми рукоять чуть шире плеч. Слегка отклонись назад и удерживай это положение.',
+ 'Веди локти вниз, направляя рукоять к верхней части груди. Плавно выпрями руки.',
+ 'Не тяни рукоять за голову и не превращай движение в раскачку.');
+movement(2,2,11,'Старт','К поясу',
+ 'Упрись стопами в платформу, оставь колени чуть согнутыми. Выпрями спину, вытягивая руки вперёд.',
+ 'Тяни рукоять к поясу, отводя локти назад. Мягко сведи лопатки. Верни руки вперёд под контролем.',
+ 'Не отклоняйся назад рывком и не округляй поясницу.');
+movement(2,3,12,'Упор','Внизу',
+ 'На фото показан вариант без груза. Если используешь пояс, надёжно закрепи вес. Выйди в устойчивый упор на брусьях.',
+ 'Медленно согни руки, направляя локти назад. Опустись до комфортной глубины и оттолкнись обратно вверх.',
+ 'Не проваливайся в плечах. Если появляется боль, остановись.');
+movement(2,4,13,'Старт','Сгибание',
+ 'Встань ровно. Держи гантели по бокам ладонями друг к другу. Локти рядом с корпусом.',
+ 'Согни руки, направляя большие пальцы к плечам. Плавно опусти гантели тем же путём.',
+ 'Не разворачивай кисти и не помогай себе раскачкой.');
+movement(3,0,14,'У грифа','Вверху',
+ 'Встань серединой стоп под гриф. Отведи таз назад, согни колени и возьмись за гриф снаружи голеней. Напряги корпус и выбери слабину грифа.',
+ 'Дави стопами в пол, держи гриф близко к ногам. Выпрямись, затем отведи таз назад и согни колени, когда гриф пройдёт их.',
+ 'Не срывай вес рывком и не отклоняйся назад вверху. Перед каждым повтором заново проверь стойку.');
+movement(3,1,5,'Стойка','Внизу',
+ 'Выбери лёгкий вес после тяги. Установи упоры в раме, положи гриф на верх спины и напряги корпус.',
+ 'Присядь на привычную глубину и встань с опорой на всю стопу. Сохраняй одинаковый темп.',
+ 'Оставь 4 повтора в запасе. Если после становой техника ухудшается, пропусти присед.');
+movement(3,2,15,'Настройка','Разгибание',
+ 'Отрегулируй спинку, чтобы колено совпадало с осью тренажёра. Валик должен лежать на передней части голени чуть выше стопы.',
+ 'Плавно разогни ноги до комфортного выпрямления, задержись на мгновение и медленно опусти валик.',
+ 'Не подбрасывай вес и не отрывай таз. Рабочий вес подбери заново, отдельно от жима ногами.');
+movement(3,3,16,'Опора','Разведение',
+ 'Ляг грудью на наклонную скамью. Стопы на полу, гантели под плечами, локти слегка согнуты.',
+ 'Разведи руки в стороны до линии корпуса и плавно опусти. Сохраняй небольшой сгиб в локтях.',
+ 'Не отрывай грудь от опоры и не подтягивай плечи к ушам.');
+movement(3,4,17,'Старт','Разгибание',
+ 'Закрепи канат на верхнем блоке. Возьми его за концы, чуть наклонись и держи локти у боков.',
+ 'Разогни руки вниз, слегка разводя концы каната. Верни предплечья вверх под контролем.',
+ 'Следи, чтобы плечи оставались на месте. Не наваливайся на канат всем телом.');
+movement(4,0,24,'Корпус','Шаг',
+ 'Начни с ходьбы и перейди на лёгкий бег. Смотри вперёд, расслабь плечи и кисти.',
+ 'Беги коротким естественным шагом. Руки двигаются вперёд и назад в ритме ног.',
+ 'Сохраняй темп, при котором можешь говорить фразами. Если ноги устали, перейди на шаг.');
+movement(4,1,19,'Лёжа','Скручивание',
+ 'Ляг на спину, согни колени и поставь стопы на пол. Пальцы легко касаются головы или руки на груди.',
+ 'На выдохе потяни рёбра к тазу, слегка отрывая лопатки. На вдохе плавно опустись.',
+ 'Не тяни голову руками. Для этого движения достаточно небольшой амплитуды.');
+movement(4,2,20,'Старт','Плечо',
+ 'Пример для плеч. Встань ровно и расслабь плечи. Выведи одну руку перед грудью.',
+ 'Второй рукой мягко приблизь плечо к груди, поддерживая руку выше локтя. Спокойно дыши, затем поменяй сторону.',
+ 'Достаточно лёгкого натяжения на 15–30 секунд с каждой стороны. Время в плане относится ко всей растяжке.');
+movement(4,3,21,'Осанка','Шаг',
+ 'Иди в удобном темпе, смотри вперёд. Расслабь плечи, руки свободно движутся вдоль корпуса.',
+ 'Шагай естественно, перекатывая стопу. На фото показана дорожка, на улице принцип тот же.',
+ 'Не тяни ногу далеко вперёд. На дорожке снизь скорость, если приходится держаться за поручни.');
+
+function techniqueFor(e){
+ const m=forms.get(canonical(e.name));
+ if(!m)return '';
+ const frames=[m.first,m.second];
+ return `<section class="lesson" aria-label="Техника выполнения">
+ <div class="row"><strong>Техника</strong><span class="tag">${esc(target(e))}</span></div>
+ <button type="button" class="photoStage" data-a="flip" aria-label="Показать другой кадр">
+ ${frames.map((t,i)=>`<img src="./m${m.pair}${i}.jpg" alt="${esc(e.name)} · ${t}" ${i?'hidden':''}>`).join('')}
+ <span class="count">1 / 2</span>${ic('next')}</button>
+ <div class="phase" role="group" aria-label="Кадр упражнения">${frames.map((t,i)=>`<button data-a="phase" data-v="${i}" aria-pressed="${i===0}"><b>0${i+1}</b> ${t}</button>`).join('')}</div>
+ <ol class="steps"><li>${m.setup}</li><li>${m.motion}</li></ol>
+ <p class="attention">${m.caution}</p></section>`
+}
+function showFrame(i){
+ const el=dialog.querySelector('.lesson');
+ if(!el)return;
+ el.querySelectorAll('img').forEach((img,j)=>img.hidden=i!==j);
+ el.querySelectorAll('.phase button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ el.querySelector('.count').textContent=(i+1)+' / 2'
+}
+function info(j,inProgress=false){
+ const e=inProgress?db.draft?.items[j]:exs(pick)[j];
+ if(!e)return;
+ const prev=past(e,inProgress?db.draft:null)[0],a=!inProgress&&j===0?advice(e,pick):null;
+ const tip=noteFor(e,a);
+ modal(esc(e.name),`${techniqueFor(e)||'<h3>'+esc(target(e))+'</h3>'}
+ ${suggestion(a)}${tip?'<p class="exerciseNote">'+esc(tip)+'</p>':''}
+ ${prev?'<h3>Последний раз · '+date(prev.day)+'</h3>'+prev.sets.map(s=>esc(result(s,e))).join('<br>'):''}
+ ${btn('close',inProgress?'К подходам':'К тренировке','secondary')}`);
+ dialog.scrollTop=0
+}
+
 const empty=()=>({w:'',r:'',z:'',ok:false});
 const item=e=>({...e,sets:Array.from({length:e.n},empty)});
 function start(){db.draft={cycle:2,i:pick,id:Date.now(),day:today(),note:'',body:'',items:exs(pick).map(item)};save();render(true)}
@@ -576,7 +701,7 @@ return `<div class="narrow">${top(d.edit?'Правка записи':(d.i<4?lett
 ${d.items.map((e,i)=>{
 const a=i===0?advice(e,d.i,d):null;
 const time=e.unit==='мин', cardio=time||e.unit==='км', prev=past(e,d)[0];
-return `<section class="box ex"><div class="row"><h3>${esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div>
+return `<section class="box ex"><div class="row"><h3>${forms.has(canonical(e.name))?btn('demo','<span>'+esc(e.name)+'<small>'+ic('frame')+'Техника</small></span>','demo',i):esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div>
 <div class="muted">${esc(noteFor(e,a))}</div>
 ${suggestion(a,i)}
 ${prev?`<div class="tight">Было · ${prev.sets.map(s=>esc(result(s,e))).join(' · ')}</div>`:''}
@@ -672,7 +797,7 @@ ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное с
 ${btn('report','Отчёт за месяц','primary')}
 ${btn('export','Сохранить копию JSON','secondary')}
 ${btn('import','Добавить из копии JSON','secondary')}
-<details><summary>Фотографии · Unsplash</summary><div class="stack credits"><a href="https://unsplash.com/photos/man-is-working-out-at-the-gym-O3UrNIU1FVQ" target="_blank" rel="noopener noreferrer">A · Jakub Klucký ↗</a><a href="https://unsplash.com/photos/man-taking-exercise-BNrqnvtzXio" target="_blank" rel="noopener noreferrer">B · Alora Griffiths ↗</a><a href="https://unsplash.com/photos/a-man-doing-a-bench-press-with-a-barbell-AcJBqClio3g" target="_blank" rel="noopener noreferrer">C · Lisa Marie Theck ↗</a><a href="https://unsplash.com/photos/shirtless-man-lifting-barbell-in-gym-9dzWZQWZMdE" target="_blank" rel="noopener noreferrer">D · Anastase Maragos ↗</a><a href="https://unsplash.com/photos/a-black-and-white-photo-of-a-man-running-yZHFHFakO8I" target="_blank" rel="noopener noreferrer">Бег · Ben Moreland ↗</a></div></details><h3>Перенос дневника</h3><p>Сохрани JSON из прежнего приложения в «Файлы» → «На iPhone». Нажми «Добавить из копии JSON» и выбери этот файл.</p>`)
+<details><summary>Фотографии упражнений и обложки</summary><div class="stack credits"><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer">Техника · Free Exercise DB ↗</a><small>Обложки · Unsplash</small><a href="https://unsplash.com/photos/man-is-working-out-at-the-gym-O3UrNIU1FVQ" target="_blank" rel="noopener noreferrer">A · Jakub Klucký ↗</a><a href="https://unsplash.com/photos/man-taking-exercise-BNrqnvtzXio" target="_blank" rel="noopener noreferrer">B · Alora Griffiths ↗</a><a href="https://unsplash.com/photos/a-man-doing-a-bench-press-with-a-barbell-AcJBqClio3g" target="_blank" rel="noopener noreferrer">C · Lisa Marie Theck ↗</a><a href="https://unsplash.com/photos/shirtless-man-lifting-barbell-in-gym-9dzWZQWZMdE" target="_blank" rel="noopener noreferrer">D · Anastase Maragos ↗</a><a href="https://unsplash.com/photos/a-black-and-white-photo-of-a-man-running-yZHFHFakO8I" target="_blank" rel="noopener noreferrer">Бег · Ben Moreland ↗</a></div></details><h3>Перенос дневника</h3><p>Сохрани JSON из прежнего приложения в «Файлы» → «На iPhone». Нажми «Добавить из копии JSON» и выбери этот файл.</p>`)
 }
 function report(range='30'){
 const months=[...new Set([today().slice(0,7),...sorted().map(l=>l.day.slice(0,7))])];
@@ -739,6 +864,9 @@ case 'guide':guide();break;
 case 'close':dialog.close();break;
 case 'pick':pick=n;render();if(ev.detail===0)main.querySelector('.cycle .on')?.focus({preventScroll:true});break;
 case 'info':info(n);break;
+case 'demo':info(n,true);break;
+case 'phase':showFrame(n);break;
+case 'flip':showFrame(dialog.querySelector('.photoStage img').hidden?0:1);break;
 case 'ladder':db.ladder=!ladderOn();db.program=2;save();render();break;
 case 'start':start();break;
 case 'mark':mark(b,...v.split(',').map(Number));break;
