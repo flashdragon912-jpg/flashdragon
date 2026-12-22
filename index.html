@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Flashdragon · Дневник тренировок</title>
+<meta name="theme-color" content="#0b100f"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flashdragon">
+<link rel="apple-touch-icon" href="./icon.png"><link rel="icon" href="./icon.png">
+<link rel="manifest" href="./app.webmanifest"><link rel="stylesheet" href="./style.css">
+</head><body >
+<header><div class="wrap row"><div class="brand"><img src="./icon.png" alt="">Flashdragon</div><nav></nav><div class="inline actions"><button data-a="cloud" id="cloud" aria-label="Облачное сохранение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 13.5 1A4.5 4.5 0 0 1 18 19Z"/><path d="m9 13 2 2 4-4"/></svg><span>Подключение…</span></button><button id="options" aria-label="Настройки и резервные копии" data-a="options"></button></div></div></header>
+<div id="warn" hidden>Не удалось записать данные на устройство. Сохрани копию через настройки.</div>
+<main class="wrap"></main><div id="timer" hidden></div>
+<dialog></dialog><div role="status" id="toast" hidden></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script src="./main.js"></script></body></html>

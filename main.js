@@ -1,0 +1,773 @@
+(()=>{
+'use strict';
+const $=q=>document.querySelector(q), main=$('main'), dialog=$('dialog');
+const icons={
+gym:'M2 9v6M5 6v12M8 8v8M2 12h20M16 8v8M19 6v12M22 9v6',
+stats:'M3 19h18M5 15V9m7 6V4m7 11v-4',
+history:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2',
+options:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11M7 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0M13 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+next:'M9 5l7 7-7 7',close:'M6 6l12 12M18 6L6 18',check:'M4 13l5 5L20 6',
+run:'M14 4a1.6 1.6 0 1 0 3 0 1.6 1.6 0 1 0-3 0M5 10l3-3 5 1 3 4h5M13 8l-3 6 5 2 1 5m-6-7-3 4H2',
+bench:'M2 17h17M4 17v4m13-4v4M3 8h18M6 5v6m12-6v6M9 8v5h6V8m4 6a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+pull:'M2 4h20M5 3v5l5 4v4l-1 5m10-18v5l-5 4v4l1 5M10 8a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+row:'M3 3v17h18M3 10h10m-1-2v4m1-2 4 2 2-3-2 7h-5l-4 4m9-14a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+db:'M3 14l7 7m-9-4 6 6M14 3l7 7m-4-9 6 6M7 17 17 7M4 14l-2 2m8 4-2 2M14 4l2-2m4 8 2-2',
+squat:'M3 8h18M5 5v6m14-6v6M9 8l5 6H7l3 6h4m-5-16a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+plus:'M4 12h16M12 4v16',timer:'M4 14a8 8 0 1 0 16 0 8 8 0 1 0-16 0M9 2h6m-3 4V3m0 11 3-4m3-2 2-2'
+};
+const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]||icons.gym}"/></svg>`;
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const btn=(a,t,c='',v='')=>`<button class="${c}" data-a="${a}" data-v="${v}">${t}</button>`;
+const E=(name,n,r,icon,tip='',weight='',unit='кг')=>({name,n,r,icon,tip,weight,unit});
+const weightsOK=a=>Array.isArray(a)&&a.length===5&&a.every(k=>typeof k==='number'&&Number.isFinite(k)&&k>=0&&k<=1000);
+const qrVals=new URLSearchParams(location.hash.slice(1)).get('kg')?.split(',').map(Number);
+const safeBase=()=>{try{return JSON.parse(localStorage.getItem('FD-kg'))}catch{return null}};
+const baseKG=weightsOK(safeBase())?safeBase():weightsOK(qrVals)?qrVals:[0,0,0,0,0];
+if(weightsOK(qrVals)){try{localStorage.setItem('FD-kg',JSON.stringify(baseKG))}catch{}}
+const bench=E('Жим лёжа',3,'4–6','bench','Подбирай вес после разминки. Используй страховку.',baseKG[0]||'');
+const squat=E('Присед со штангой',3,'5','squat','Разомнись в раме со страховочными упорами. Подбирай вес после разминки. Сохраняй одинаковую глубину и запас 2–3 повтора. Пока пропусти тест на максимум.',baseKG[1]||'');
+const dead=E('Становая тяга',3,'5–6','gym','В этот раз тяга идёт первой. Оставь 2–3 повтора в запасе.',baseKG[2]||'');
+const pull=E('Подтягивания с весом',3,'5–8','pull','Указывай только добавочный вес. Введи 0, если подтягиваешься без отягощения.','','+ кг');
+const oneArm='Тяга гантели одной рукой';
+const oldTitles=['Жим и спина','Ноги и плечи','Спина и жим','Тяга и ноги','Между тренировками'];
+const plans=[
+ {title:'Силовой жим и спина',hero:'Жим<br>и спина',short:'Жим',sub:'Силовой жим',ex:[
+   bench,pull,
+   E(oneArm,3,'8–12','row','Обопрись свободной рукой на скамью. Тяни локоть к тазу без разворота корпуса. Запиши вес одной гантели и повторы на руку. Ставь галочку после обеих сторон.'),
+   E('Жим гантелей на наклонной скамье',3,'8–10','db','Указывай вес одной гантели.'),
+   E('Сгибания с EZ-грифом',3,'8–12','gym','Записывай общий вес грифа с блинами.')
+ ]},
+ {title:'Присед и плечи',hero:'Присед<br>и плечи',short:'Присед',sub:'Основной присед',ex:[
+   squat,
+   E('Жим гантелей сидя',3,'6–10','db','Указывай вес одной гантели.'),
+   E('Сгибание ног сидя',3,'10–12','row','Настрой валик и прижми бёдра к сиденью. Возвращай вес плавно.'),
+   E('Махи гантелями в стороны',3,'12–15','db','Указывай вес одной гантели. Выполняй без раскачки.'),
+   E('Подъёмы на носки стоя',2,'12–15','squat','Не пружинь в нижней точке. Без дополнительного веса укажи 0 кг.')
+ ]},
+ {title:'Объёмный жим и спина',hero:'Жим<br>и спина',short:'Объём',sub:'Жим с паузой',ex:[
+   E('Жим лёжа с паузой',3,'6–8','bench','Пауза 1 секунду на груди. Сохраняй запас в 2 повтора.',baseKG[3]||''),
+   E('Тяга верхнего блока',3,'8–12','pull'),
+   E('Тяга горизонтального блока',3,'8–12','row'),
+   E('Брусья с весом',3,'6–10','pull','Указывай только добавочный вес. Без отягощения введи 0.','','+ кг'),
+   E('Молотки',3,'10–12','db','Указывай вес одной гантели.')
+ ]},
+ {title:'Становая и ноги',hero:'Тяга<br>и ноги',short:'Тяга',sub:'Становая тяга',ex:[
+   dead,
+   E('Лёгкий присед',2,'5','squat','Оставь 4 повтора в запасе. Если после тяги не получается сохранить технику, пропусти.',baseKG[4]||''),
+   E('Жим ногами',3,'10–12','squat','Выбирай комфортную глубину, сохраняя таз и спину на опоре. Сравнивай вес на одном и том же тренажёре.'),
+   E('Разведения на заднюю дельту',3,'12–15','db','Указывай вес одной гантели.'),
+   E('Разгибание рук на блоке',3,'10–12','row')
+ ]},
+ {title:'Между тренировками',hero:'Лёгкий<br>день',short:'Отдых',ex:[
+   {...E('Лёгкий бег',1,'4–6','run','Разговорный темп. Если ноги устали, выбери прогулку или полный отдых.','','км'),distance:true},
+   E('Скручивания',2,'10–15','squat','Без отягощения укажи 0 кг.'),
+   E('Растяжка',1,'5–10','run','Комфортная амплитуда.','','мин'),
+   E('Прогулка',1,'20–30','run','Продолжительность выбирай по самочувствию.','','мин')
+ ]}
+];
+const restDays=['Пресс и растяжка или отдых','Лёгкий бег 4–6 км по самочувствию','Полный отдых','Лёгкий бег или прогулка'];
+const titleFor=l=>(l.cycle===2?plans[l.i].title:oldTitles[l.i]);
+const sameExercise=new Map([['Тяга нижнего блока','Тяга горизонтального блока'],['Подъёмы гантелей в стороны','Махи гантелями в стороны'],['Разгибания рук на блоке','Разгибание рук на блоке']]);
+const canonical=name=>sameExercise.get(name)||name;
+const backExercises=new Set([pull.name,oneArm,'Тяга с упором грудью','Тяга верхнего блока','Тяга горизонтального блока']);
+function scheduleView(){
+  return '<div class="schedule">'+plans.slice(0,4).map((p,i)=>
+    '<div><small>День '+(i*2+1)+'</small><strong>'+letter(i)+' · '+p.title+'</strong></div>'+
+    '<div><small>День '+(i*2+2)+'</small><span>'+restDays[i]+'</span></div>'
+  ).join('')+'</div>';
+}
+
+const prefix='fd-v3:'+location.pathname.replace(/index\.html$/,'');
+const readFD=(name)=>{try{return JSON.parse(localStorage.getItem(prefix+name))}catch{return null}};
+const startup={stored:readFD('log'),repoId:readFD('repo')};
+let repoId=startup.repoId;
+function deviceKey(key,value){
+ return new Promise((ok,fail)=>{
+   const open=indexedDB.open('FD-device-v1',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('connection');
+   open.onerror=()=>fail(Error('device'));
+   open.onsuccess=()=>{
+     const db=open.result,t=db.transaction('connection',value===undefined?'readonly':'readwrite'),s=t.objectStore('connection');
+     const req=value===undefined?s.get(key):value===null?s.delete(key):s.put(value,key);
+     t.oncomplete=()=>{db.close();ok(req.result)};
+     t.onabort=t.onerror=()=>{db.close();fail(Error('device'))};
+   }
+ })
+}
+async function call(t,route,body,raw){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),18000);
+ try{
+  const req=await fetch('https://api.github.com'+route,{
+    method:body?'PUT':'GET',redirect:'error',cache:'no-store',credentials:'omit',
+    signal:ctl.signal,headers:{'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','Authorization':'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})},
+    body:body?JSON.stringify(body):undefined
+  });
+  const code=req.status;
+  if(code===404)return null;
+  if(code===401||code===403)throw Error('access');
+  if(code===409||code===422)throw Error('race');
+  if(!req.ok)throw Error('network');
+  return raw?await req.text():await req.json()
+ }finally{clearTimeout(timer)}
+}
+const repo='flashdragon-backup';
+const from64=s=>new TextDecoder().decode(Uint8Array.from(atob(s),x=>x.charCodeAt(0)));
+function to64(s){
+ const a=new TextEncoder().encode(s);let b='';
+ for(let i=0;i<a.length;i+=16000)b+=String.fromCharCode(...a.subarray(i,i+16000));
+ return btoa(b)
+}
+async function configure(){
+ const token=$('#fd-token').value.trim();
+ $('#fd-token').value='';
+ if(!/^github_pat_[A-Za-z0-9_]+$/.test(token))throw Error('access');
+ const user=await call(token,'/user');
+ if(!user||!/^[a-z0-9-]+$/i.test(user.login))throw Error('access');
+ const c={token,login:user.login};
+ c.id=await verify(c);
+ if((repoId&&repoId!==c.id)||(cloud.repoId&&cloud.repoId!==c.id))throw Error('wrong');
+ await deviceKey(prefix,c);localStorage.setItem(prefix+'repo',JSON.stringify(c.id));
+ return c.id
+}
+function setupForm(){
+ modal('Подключить GitHub',`<p>Используй только ключ для закрытого <b>flashdragon-backup</b>. Выбери Only select repositories и Contents → Read and write.</p>
+ <a href="https://github.com/settings/personal-access-tokens/new?name=Flashdragon&amp;expires_in=90&amp;contents=write" target="_blank" rel="noopener noreferrer" style="color:var(--green)">Создать ключ на GitHub ↗</a>
+ <label>Ключ доступа<input type="password" id="fd-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+ <p>Ключ хранится в браузере на этом устройстве и отправляется только на api.github.com. Скрипты сайтов на этом же домене могут получить к нему доступ. Используй личное устройство, не передавай ключ другим.</p>
+ ${btn('connectFD','Проверить и подключить','primary')}${repoId?btn('disconnectFD','Убрать ключ с устройства','secondary'):''}`)
+}
+async function native(type,msg={}){
+ if(type==='disk'){
+  const last=readFD('log');
+  if(last&&last.seq!==seqFD)throw Error('parallel');
+  localStorage.setItem(prefix+'log',JSON.stringify({...msg.value,seq:seqFD+1}));seqFD++;return true
+ }
+ if(type==='setup')return configure();
+ if(type==='read'||type==='write')return transfer({...msg,type});
+ if(type==='copy')return navigator.clipboard.writeText(msg.text);
+ if(type==='export'){
+  const file=new File([msg.text],msg.name,{type:msg.name.endsWith('.json')?'application/json':'text/plain'});
+  if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]});
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=msg.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return
+ }
+ if(type==='import')return new Promise((resolve,reject)=>{
+  const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+  input.onchange=()=>input.files[0]?input.files[0].text().then(resolve,reject):resolve(null);input.oncancel=()=>resolve(null);input.click()
+ })
+}
+let seqFD=startup.stored?.seq||0;
+let offlineFD=false;
+async function cacheFD(){
+ try{
+  if(!navigator.serviceWorker)return;
+  await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
+  const c=await caches.open('flashdragon-pwa-1');
+  offlineFD=!!await c.match(new URL('./index.html',location.href).href);
+  document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
+ }catch{}
+}
+const readyText=()=>offlineFD?'Офлайн-копия готова':'Офлайн-запуск ещё не подтверждён';
+function weightSetup(){
+ modal('Стартовые веса',`<p>Ориентиры в килограммах. После первых записей подсказки будут зависеть от твоих подходов.</p>
+ ${['Жим','Присед','Становая','Жим с паузой','Лёгкий присед'].map((x,i)=>'<label>'+x+'<input id="kg'+i+'" type="text" inputmode="decimal" value="'+(baseKG[i]||'')+'"></label>').join('')}
+ ${btn('storeKg','Сохранить','primary')}`)
+}
+
+const routeFor=c=>'/repos/'+encodeURIComponent(c.login)+'/'+repo
+async function verify(c){
+  const m=await call(c.token,routeFor(c))
+  if(!m)throw Error('missing')
+  if(m.private!==true||m.visibility!=='private'||m.fork||m.owner?.login?.toLowerCase()!==c.login.toLowerCase()||!Number.isSafeInteger(m.id))throw Error('private')
+  if(c.id&&m.id!==c.id)throw Error('wrong')
+  return m.id
+}
+const archivePath=c=>routeFor(c)+'/contents/flashdragon.json'
+async function readArchive(c){
+  const a=await call(c.token,archivePath(c))
+  if(!a)return {sha:null,doc:{format:'Flashdragon-1',cursor:0,rows:[]}}
+  if(!a.sha||a.type!=='file'||a.size>24000000)throw Error('invalid')
+  try{
+    const str=a.content&&a.encoding==='base64'?from64(a.content):await call(c.token,archivePath(c),null,true)
+    return {sha:a.sha,doc:JSON.parse(str)}
+  }catch(_){throw Error('invalid')}
+}
+async function transfer(msg){
+  const c=await deviceKey(prefix)
+  if(!c||msg.repoId!==c.id)throw Error('wrong')
+  await verify(c)
+  if(msg.type==='read')return readArchive(c)
+  const raw=JSON.stringify(msg.doc)
+  const content=to64(raw)
+  if(content.length>32000000)throw Error('invalid')
+  const result=await call(c.token,archivePath(c),{message:'Flashdragon · синхронизация',content,...(msg.sha?{sha:msg.sha}:{})})
+  if(!result?.content?.sha)throw Error('access')
+  const check=await readArchive(c)
+  if(check.sha!==result.content.sha||JSON.stringify(check.doc)!==raw)throw Error('race')
+  return true
+}
+
+const localOnly='На iPhone';
+const initial={logs:[],draft:null,other:[],rest:180,ladder:false,until:0};
+let db=startup.stored?.db||initial,cloud=startup.stored?.cloud||{cursor:0,version:{},dirty:{},last:0};
+let syncing=false,again=false,scheduled,status='Подключение…',issue='',failures=0;
+const badge=$('#cloud');
+const uuid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+
+function state(label,error=''){
+  status=label;issue=error;
+  badge.querySelector('span').textContent=label;
+  badge.dataset.alert=error?'yes':'no';
+  badge.title=error||'Облачное сохранение';
+  if($('#sync-state'))$('#sync-state').textContent=cloudInfo();
+}
+function cloudInfo(){
+  const stamp=cloud.last?new Date(cloud.last).toLocaleString('ru-RU'):'ещё не было';
+  return status+'. '+issue+' Последняя успешная синхронизация — '+stamp+'. Тренировок в истории — '+db.logs.length+'.';
+}
+function drafts(){return [db.draft,...db.other].filter(Boolean)}
+function records(){
+  const byId=new Map(db.logs.map(l=>[l.id,{log:l,draft:null}]));
+  for(const d of drafts())byId.set(d.id,{log:byId.get(d.id)?.log||null,draft:d});
+  return byId;
+}
+function snapshot(){return new Map([...records()].map(([id,obj])=>[id,JSON.stringify(obj)]))}
+let shadow=snapshot(), saving=false,queued=null;
+async function persist(){
+  queued=JSON.parse(JSON.stringify({db,cloud}));
+  if(saving)return;
+  saving=true;
+  while(queued){
+    const value=queued;queued=null;
+    try{await native('disk',{value});$('#warn').hidden=true}
+    catch(e){
+      $('#warn').textContent=e.message==='parallel'?'Открыта другая копия. Сохрани файл JSON и закрой лишнее окно.':'Не удалось сохранить на iPhone. Сохрани файл JSON.';
+      $('#warn').hidden=false;
+    }
+  }
+  saving=false;
+}
+function save(){
+  const now=snapshot();
+  for(const id of new Set([...now.keys(),...shadow.keys()])){
+    if(now.get(id)!==shadow.get(id)&&!cloud.dirty[id])cloud.dirty[id]=uuid()
+  }
+  shadow=now;persist();
+  if(!repoId){state(localOnly,'Подключи GitHub через облачко вверху.');return}
+  if(Object.keys(cloud.dirty).length){
+    state('Сохраняю…');schedule(db.draft?5500:0)
+  }
+}
+function schedule(delay=0){
+  clearTimeout(scheduled);
+  scheduled=setTimeout(sync,delay)
+}
+
+function replaceRecord(id,value){
+  db.logs=db.logs.filter(l=>l.id!==id);
+  if(value?.log)db.logs.push(value.log);
+  db.other=db.other.filter(l=>l.id!==id);
+  if(db.draft?.id===id){
+    db.draft=value?.draft||null;
+    if(!db.draft)db.until=0;
+  }else if(value?.draft){
+    if(!db.draft)db.draft=value.draft;
+    else db.other.push(value.draft)
+  }
+}
+// If two devices modified one session independently, keep a separate copy of the local work.
+function keepBoth(local){
+  const copy=JSON.parse(JSON.stringify(local));
+  let id=Date.now();
+  while(cloud.version[id]||records().has(id))id++;
+  for(const l of [copy.draft,copy.log].filter(Boolean)){
+    l.id=id;l.note=('Копия после одновременного изменения. '+l.note).trim()
+  }
+  replaceRecord(id,copy);cloud.dirty[id]=uuid()
+}
+function applyBatch(rows){
+  const wasNext=pick===next(), prior=db.draft;
+  let changed=false,conflict=false;
+  const localRecords=records();
+  for(const row of rows){
+    const {id,op,value,rev}=row;
+    if(rev<=cloud.cursor)continue;
+    const pending=cloud.dirty[id],local=localRecords.get(id)||null;
+    const same=JSON.stringify(local)===JSON.stringify(value);
+    if(pending===op&&!same){
+      // Another edit arrived on this device while a save was in flight.
+      cloud.dirty[id]=uuid()
+    }else{
+      delete cloud.dirty[id];
+      if(!same){
+        if(pending&&local){keepBoth(local);conflict=true}
+        replaceRecord(id,value);changed=true
+      }
+    }
+    cloud.version[id]=rev;cloud.cursor=rev
+  }
+  shadow=snapshot();
+  if(changed){
+    if(db.draft!==prior||wasNext)pick=db.draft?.i??next();
+    if(db.draft!==prior&&dialog.open&&dialog.querySelector('[data-a="confirm"],[data-a="discard"],[data-a="add"]'))dialog.close();
+    if(!(prior&&prior===db.draft&&tab===0))render();
+    else if(!document.activeElement?.matches('input,textarea,select'))render();
+  }
+  if(conflict)toast('Две версии одной тренировки. Сохранены обе.');
+}
+const errors={device:'Нет доступа к локальному хранилищу.',
+ access:'Проверь срок действия ключа и право Contents → Read and write. Подключи новый ключ при необходимости.',
+ private:'Отправка остановлена. Нужен личный репозиторий Private, созданный с нуля.',
+ missing:'Проверь имя flashdragon-backup и доступ ключа к нему. Выбери Private и добавь README.',
+ wrong:'Этот дневник связан с другим репозиторием. Используй прежний аккаунт и репозиторий.',
+ invalid:'Не удалось проверить файл в GitHub. Данные не перезаписаны. Сохрани отдельную копию JSON.',
+ race:'Не удалось подтвердить запись. Проверь право Contents → Read and write и наличие README. Повторю автоматически.',
+ network:'Нет ответа от GitHub. Повторю при следующем запуске или пока приложение открыто.'
+};
+function validateDoc(doc){
+  if(doc?.format!=='Flashdragon-1'||!Array.isArray(doc.rows)||!Number.isSafeInteger(doc.cursor)||doc.cursor<0)throw Error('invalid');
+  const ids=new Set(),revs=new Set();
+  for(const r of doc.rows){
+    if(!r||!Number.isSafeInteger(r.id)||ids.has(r.id)||!Number.isSafeInteger(r.rev)||r.rev<1||r.rev>doc.cursor||revs.has(r.rev)||typeof r.op!=='string')throw Error('invalid');
+    ids.add(r.id);revs.add(r.rev);
+    const v=r.value;
+    if(v!==null&&(!(v?.log||v?.draft)||(v.log&&(v.log.id!==r.id||!validLog(v.log)))||(v.draft&&(v.draft.id!==r.id||!validLog(v.draft,true)))))throw Error('invalid')
+  }
+  if(doc.cursor&&!revs.has(doc.cursor))throw Error('invalid');
+  return doc.rows.slice().sort((a,b)=>a.rev-b.rev)
+}
+async function sync(){
+  clearTimeout(scheduled);
+  if(!repoId){state(localOnly,'GitHub не подключён. Нажми на облачко, чтобы настроить копии.');return}
+  if(syncing){again=true;return}
+  syncing=true;
+  const dirty=()=>Object.keys(cloud.dirty).length>0;
+  try{
+    if(cloud.repoId&&cloud.repoId!==repoId)throw Error('wrong');
+    state(dirty()?'Сохраняю…':'Проверяю…');
+    const {sha,doc}=await native('read',{repoId});
+    const rows=validateDoc(doc),versions=new Map(rows.map(r=>[r.id,r]));
+    if(doc.cursor<cloud.cursor||Object.entries(cloud.version).some(([id,rev])=>!versions.has(+id)||versions.get(+id).rev<rev))throw Error('invalid');
+    cloud.repoId=repoId;
+    applyBatch(rows);persist();
+    if(dirty()||!sha){
+      const local=records(),sent=[];
+      for(const [k,op] of Object.entries(cloud.dirty)){
+        const id=+k,value=local.get(id)||null;
+        const row=JSON.parse(JSON.stringify({id,op,value,rev:++doc.cursor}));
+        sent.push(row);versions.set(id,row)
+      }
+      doc.rows=[...versions.values()];
+      validateDoc(doc);
+      await native('write',{repoId,doc,sha});
+      applyBatch(sent);
+    }
+    failures=0;
+    if(dirty()){again=true;state('Сохраняю…')}
+    else{cloud.last=Date.now();state('В облаке')}
+    persist()
+  }catch(e){
+    failures++;
+    state(dirty()?'Ждёт отправки':'Нет связи',errors[e.message]||errors.network);
+    if(!['access','private','missing','wrong','invalid'].includes(e.message))schedule(Math.min(120000,3000*2**Math.min(failures,6)))
+  }finally{
+    syncing=false;
+    if(again){again=false;schedule(300)}
+  }
+}
+function startCloud(){
+  sync();
+  window.addEventListener('online',()=>schedule());
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)schedule();
+    else if(Object.keys(cloud.dirty).length)sync()
+  });
+  setInterval(()=>{if(!document.hidden&&repoId&&!syncing&&!failures)sync()},300000);
+}
+async function setupConnection(){
+  if(syncing)return toast('Дождись окончания проверки.');
+  try{
+    const id=await native('setup');
+    if(!id)return;
+    repoId=id;state('Подключение…');cloudDialog();schedule();
+  }catch(e){state(repoId?'Нет связи':localOnly,errors[e.message]||errors.network);cloudDialog()}
+}
+function offlineView(){
+  return '<section class="offline-note"><strong class="fdready">'+readyText()+'</strong><p>На iPhone открой сайт в Safari → Поделиться → На экран «Домой». Веди записи из одного значка. После тренировки оставь дневник открытым до отметки «В облаке». Без связи открой его ещё раз, когда появится интернет.</p></section>'
+}
+function cloudDialog(){
+  modal('Резервная копия',`<p id="sync-state">${esc(cloudInfo())}</p>
+  ${repoId?btn('sync','Проверить синхронизацию','primary'):''}
+  ${btn('setup',repoId?'Заменить ключ GitHub':'Подключить GitHub',repoId?'secondary':'primary')}
+  <p>Личный репозиторий <b>flashdragon-backup</b> должен быть закрытым (Private) и содержать README. Для него создай fine-grained token с правом Contents → Read and write. Не отправляй этот ключ в чат.</p>
+  <p>Тренировки, вес, заметки и черновики читаемы в закрытом репозитории. После удаления прежние версии останутся в истории GitHub. Таймер и режим лесенки хранятся на телефоне.</p>
+  ${offlineView()}<h3>На новом iPhone</h3><p>Установи Flashdragon, подключи тот же репозиторий и проверь число записей. Сохраняй отдельную копию в «Файлы».</p>
+  ${btn('export','Сохранить копию JSON','secondary')}`)
+}
+async function download(name,text){
+  try{await native('export',{name,text})}catch{toast('Файл не сохранён. Проверь доступ к «Файлам».')}
+}
+async function importFD(){
+  try{
+    const source=await native('import');
+    if(!source)return;
+    let b=JSON.parse(source);
+    if(b.format==='Flashdragon-1'){
+      const rows=validateDoc(b),drafts=rows.map(r=>r.value?.draft).filter(Boolean);
+      b={version:1,logs:rows.map(r=>r.value?.log).filter(Boolean),draft:drafts.shift(),other:drafts,rest:180}
+    }
+    if(b.version!==1||!Array.isArray(b.logs)||!b.logs.every(l=>validLog(l))||(b.draft&&!validLog(b.draft,true))||![0,60,90,120,180,240,300].includes(b.rest))throw Error();
+    if(b.other&&(!Array.isArray(b.other)||!b.other.every(d=>validLog(d,true))))throw Error();
+    temp={logs:b.logs,draft:b.draft||null,other:b.other||[],rest:b.rest,ladder:!!b.ladder,program:b.program===2?2:1,until:0};
+    modal('Добавить записи?',`<p>Тренировок в файле — ${b.logs.length}. Текущие записи сохранятся. Совпадающие записи будут пропущены, разные версии одной записи получат отдельные места.</p>${btn('restore','Добавить в дневник','primary')}${btn('close','Отмена','secondary')}`)
+  }catch{modal('Файл не открыт','<p>Выбери копию JSON из Flashdragon в разделе «На iPhone».</p>')}
+}
+function mergeCopy(){
+  if(!temp)return;
+  const incoming=new Map(temp.logs.map(l=>[l.id,{log:l,draft:null}]));
+  for(const d of [temp.draft,...temp.other].filter(Boolean))incoming.set(d.id,{log:incoming.get(d.id)?.log||null,draft:d});
+  if(!records().size)Object.assign(db,{rest:temp.rest,program:temp.program,ladder:temp.ladder});
+  const local=records();
+  for(const [id,value] of incoming){
+    const old=local.get(id);
+    if(!old)replaceRecord(id,value);
+    else if(['log','draft'].some(k=>value[k]&&old[k]&&JSON.stringify(value[k])!==JSON.stringify(old[k])))keepBoth(value);
+    else if((!old.log&&value.log)||(!old.draft&&value.draft))replaceRecord(id,{log:old.log||value.log,draft:old.draft||value.draft});
+  }
+  temp=null;pick=db.draft?.i??next();tab=0;save();dialog.close();render(true);toast('Тренировок в истории — '+db.logs.length)
+}
+
+
+const today=()=>{let d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const date=(d=today(),long=false)=>new Date(d+'T12:00:00').toLocaleDateString('ru-RU',long?{weekday:'long',day:'numeric',month:'long'}:{month:'short',day:'numeric',year:'numeric'});
+const letter=i=>'ABCD'[i]||'';
+const sorted=()=>[...db.logs].sort((a,b)=>b.day.localeCompare(a.day)||b.id-a.id);
+const lastGym=()=>sorted().find(l=>l.i<4);
+const next=()=>((lastGym()?.i??-1)+1)%4;
+const ladderOn=()=>db.program===2&&db.ladder;
+const exs=i=>plans[i].ex.map((e,j)=>i===1&&!j&&ladderOn()?{...e,n:5,r:'10/8/6/4/2',weight:'',tip:'Выбирай вес отдельно на каждой ступени. Не доводи подход до отказа. Для сравнения сохраняй глубину.'}:e);
+const target=e=>e.r.includes('/')?'10 · 8 · 6 · 4 · 2':e.unit==='км'&&e.distance?e.r+' км':e.unit==='мин'||e.unit==='км'?e.r+' мин':e.n+' × '+e.r+(e.name===oneArm?' на руку':'');
+const marked=l=>l.items.flatMap(e=>e.sets.filter(s=>s.ok));
+const past=(e,d)=>sorted().filter(l=>l.id!==d?.id&&(!d||l.day<=d.day)).flatMap(l=>l.items.filter(z=>canonical(z.name)===canonical(e.name)&&z.unit===e.unit&&z.sets.some(s=>s.ok)).map(z=>({...l,sets:z.sets.filter(s=>s.ok)})));
+const fmt=x=>String(x).replace('.',',');
+const result=(s,e)=>e.unit==='мин'?s.r+' мин':e.unit==='км'?fmt(s.w)+' км за '+s.r+' мин':(e.unit==='+ кг'?'+':'')+fmt(s.w)+' × '+s.r+(e.name===oneArm?' на руку':'')+(s.z!==''?' (запас '+s.z+')':'');
+let tab=0, pick=db.draft?.i??next(), chosen=bench.name, minReps=1, timeout;
+$('#options').innerHTML=ic('options');
+function toast(t){clearTimeout(timeout);$('#toast').textContent=t;$('#toast').hidden=false;timeout=setTimeout(()=>$('#toast').hidden=true,3200)}
+function modal(t,body){dialog.innerHTML=`<div class="row"><h2>${t}</h2><button class="circle" aria-label="Закрыть" data-a="close">${ic('close')}</button></div><div class="stack">${body}</div>`;if(!dialog.open)dialog.showModal()}
+function top(t,b=''){return `<div class="row top"><div><div class="date">${date(undefined,true)}</div><h1>${t}</h1></div>${b}</div>`}
+function render(up=false){
+$('nav').innerHTML=['Тренировка','Прогресс','История'].map((t,i)=>btn('tab',ic(['gym','stats','history'][i])+t,tab===i?'on':'',i)).join('');
+main.innerHTML=tab===0?(db.draft?active():home()):tab===1?progress():historyPage();
+if(tab===0&&db.other.length){
+  const button=document.createElement('button');button.className='secondary drafts';button.dataset.a='drafts';
+  button.textContent='Другие черновики · '+db.other.length;main.prepend(button)
+}
+if(up)window.scrollTo(0,0);
+tick();
+}
+// Compare only the same programmed lift and rep scheme, never a ladder or a variant.
+function advice(e,plan,d=null){
+  const mainLift=[bench,squat,null,dead][plan];
+  if(!mainLift||e.name!==mainLift.name||e.unit!=='кг'||e.r!==mainLift.r||e.n!==mainLift.n||d?.edit||d?.day==='')return null;
+  const prior=sorted().filter(l=>l.id!==d?.id&&l.i===plan&&l.day<=(d?.day||today()))
+    .map(l=>({day:l.day,lift:l.items.find(z=>canonical(z.name)===canonical(e.name)&&z.unit===e.unit)}))
+    .filter(x=>x.lift).slice(0,2);
+  if(!prior.length)return {kg:mainLift.weight,title:'Стартовый ориентир',why:'После разминки оцени вес. Оставь 2–3 повтора в запасе, при необходимости возьми легче.'};
+  const limits=e.r.split('–').map(Number),floor=limits[0],goal=limits.at(-1);
+  const recent=prior[0],sets=recent.lift.sets,base=num(sets[0].w);
+  const comparable=x=>x.lift.n===e.n&&x.lift.r===e.r&&x.lift.sets.length===e.n&&x.lift.sets.every(s=>s.ok&&num(s.w)===base);
+  const complete=x=>comparable(x)&&x.lift.sets.every(s=>num(s.r)>=goal&&s.z.trim()!==''&&num(s.z)>=2);
+  const manual=why=>({title:'Подбери вес по разминке',why});
+  if(!comparable(recent)||base<=0)return manual('В прошлый раз была другая схема, неполная запись или разные веса. Для расчёта нужны все три рабочих подхода с одним весом.');
+  const gap=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000;
+  if(gap(d?.day||today(),recent.day)>21)return manual('Перерыв больше трёх недель. Начни легче и оцени запас.');
+  if(sets.some(s=>num(s.r)<floor||s.z.trim()!==''&&num(s.z)<2)){
+    return manual('В прошлый раз не хватило повторов или запаса. Попробуй легче, сохраняя технику и 2–3 повтора в запасе.');
+  }
+  const repeat=why=>({kg:base,title:'Повторить вес',why});
+  if(sets.some(s=>s.z.trim()===''))return repeat('Для прибавки запиши запас во всех трёх подходах. Если было тяжело, снизь вес.');
+  if(!complete(recent))return repeat('Сначала дойди до 3 × '+goal+' с запасом хотя бы 2 повтора в каждом подходе.');
+  if(prior.length<2||!complete(prior[1])||gap(recent.day,prior[1].day)<1||gap(recent.day,prior[1].day)>21)
+    return repeat('Ещё раз выполни 3 × '+goal+' с запасом от 2 повторов и стабильной техникой.');
+  if(d?.day===recent.day)return repeat('Сегодня ты уже работал с этим весом. Оцени прибавку в другой день.');
+  if(base<25||base>1997.5)return manual('Выбери минимальный доступный шаг, если техника стабильна.');
+  return {kg:Math.round((base+2.5)*100)/100,title:'Можно прибавить 2,5 кг',why:'Дважды подряд по 3 × '+goal+' или больше на '+fmt(base)+' кг с запасом от 2 повторов. Прибавляй только при уверенной технике.'};
+}
+function suggestion(a,i=null){
+  if(!a)return '';
+  return `<div class="suggestion"><div class="row"><strong>${a.title}</strong>${a.kg?`<b>${fmt(a.kg)} кг</b>`:''}</div>
+  <p>${a.why}</p>${a.kg&&i!==null?btn('usekg','Подставить '+fmt(a.kg)+' кг','secondary',i):''}</div>`
+}
+function noteFor(e,a){
+  if(!a)return e.tip;
+  if(e.name===bench.name)return 'Жми со страховкой. Сохраняй одинаковую амплитуду.';
+  if(e.name===squat.name)return 'Разомнись в раме со страховочными упорами. Сохраняй одинаковую глубину.';
+  return 'Тяга идёт первой. Начинай каждое повторение с устойчивого положения.';
+}
+function compactGoal(e,j){
+  const a=j===0?advice(e,pick):null;
+  if(!a&&e.weight&&!past(e).length)return target(e)+' · '+fmt(e.weight)+' кг';
+return target(e)+(a?.kg?' · '+fmt(a.kg)+' кг':'');
+}
+
+function home(){
+const p=plans[pick],list=exs(pick), off=pick===4, nextD=lastGym()?new Date(lastGym().day+'T12:00:00'):null;
+if(nextD)nextD.setDate(nextD.getDate()+2);
+return top('<span class=hello>Привет, мой господин!</span>',btn('pick',ic(off?'gym':'run')+(off?'В зал':'Вне зала'),'alt',off?next():4))+`
+<div class="cols"><div class="stack">
+<div class="hero"><img src="./plate.svg" alt="">
+<div class="eyebrow">${off?'Вне зала':letter(pick)+' · День '+(2*pick+1)}</div>
+<h2>${p.hero}</h2>
+<p>${off?'По самочувствию':list.length+' упражн. · '+list.reduce((s,e)=>s+e.n,0)+' подх.'}</p>
+${btn('start',off?'Записать активность':'Начать тренировку','primary')}</div>
+<div class="box"><div class="row"><h2>Цикл A–D</h2>${btn('guide','Как тренироваться','text')}</div>
+<div class="cycle">${plans.slice(0,4).map((q,i)=>btn('pick',letter(i)+'<small>'+q.short+'</small>',pick===i?'on':'',i)).join('')}</div>
+<p class="tight">${nextD?'По плану '+letter(next())+' · '+nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'Зал через день · 4 тренировки за 8 дней'}</p>
+${!off?'<div class="restday"><strong>День '+(2*pick+2)+'</strong><span>'+restDays[pick]+'</span></div>':lastGym()?'<div class="restday"><strong>После '+letter(lastGym().i)+'</strong><span>'+restDays[lastGym().i]+'</span></div>':''}</div></div>
+<div class="box"><div class="row"><h2>${off?'Активности':'Упражнения'}</h2><span class="tag">${off?'На выбор':p.sub}</span></div>
+${list.map((e,j)=>btn('info',`<span class="pic">${ic(e.icon)}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('next')}`,'planRow',j)).join('')}
+${pick===1?'<br><br>'+btn('ladder',ladderOn()?'Вернуть 3 × 5':'Выбрать лесенку 10–8–6–4–2','secondary'):''}</div></div>`}
+function guide(){modal('План на 8 дней',`<p>Иди по кругу A, B, C, D через день. При пропуске продолжай с очередной буквы. Беги в разговорном темпе. Активности между силовыми можно записать через «Вне зала».</p>${scheduleView()}
+<h3>Ориентиры на старте</h3><p>Проверь начальные веса в настройках. Подсказки можно менять.
+</p>
+<h3>Как выбрать вес</h3><p>Разомнись, постепенно подводя вес к рабочему. В плане только рабочие подходы. Пробные веса можно снизить. Оставляй 2–3 чистых повтора в запасе. Отдыхай 3–5 минут в основных упражнениях и около 2 минут в остальных.</p>
+<h3>Когда прибавлять</h3><p>Если два раза подряд во всех подходах дошёл до верхней границы с запасом хотя бы 2 повтора и стабильной техникой, попробуй добавить 2,5 кг на штангу. Подсказка доступна в жиме A, приседе B по схеме 3 × 5 и тяге D. Заполняй «Запас» после каждого подхода. Кнопка «Подставить» меняет только пустые поля веса. Для гантелей и блоков бери минимальный шаг. При потере техники снизь вес.</p>
+<h3>Присед</h3><p>Первые два круга оставь 3 × 5 с запасом. Не проверяй 120 кг на максимум. Снимай первый рабочий подход сбоку, отмечай глубину, сон и усталость в заметках. При резком необъяснимом падении силы прерви тренировку и обратись к врачу.</p>
+<h3>Спина</h3><p>В A и C суммарно 12 прямых подходов тяг и подтягиваний за цикл. Сравнивай результаты при одинаковой амплитуде.</p>
+${btn('close','Понятно','primary')}`)}
+function info(j){
+const e=exs(pick)[j], prev=past(e)[0],a=j===0?advice(e,pick):null;
+modal(e.name,`<h3>${target(e)}</h3>${suggestion(a)}<p>${noteFor(e,a)||'Подбери вес с запасом 2 повтора. Сохраняй одинаковую амплитуду.'}</p>
+${prev?'<h3>Последний раз · '+date(prev.day)+'</h3>'+prev.sets.map(s=>esc(result(s,e))).join('<br>'):''}
+${btn('close','К тренировке','secondary')}`)}
+const empty=()=>({w:'',r:'',z:'',ok:false});
+const item=e=>({...e,sets:Array.from({length:e.n},empty)});
+function start(){db.draft={cycle:2,i:pick,id:Date.now(),day:today(),note:'',body:'',items:exs(pick).map(item)};save();render(true)}
+function unitLabel(e){return e.unit==='км'||e.unit==='мин'?'Мин':'Повт.'}
+function field(i,j,k,value,ph,label){
+return `<input inputmode="${k==='w'?'decimal':'numeric'}" autocomplete="off" maxlength="7" aria-label="${label}, подход ${j+1}" data-field="${i},${j},${k}" placeholder="${esc(ph)}" value="${esc(value)}">`}
+function active(){
+const d=db.draft;
+return `<div class="narrow">${top(d.edit?'Правка записи':(d.i<4?letter(d.i)+' · ':'')+titleFor(d),btn('cancel',d.edit?'Отмена':'Сбросить','text'))}
+<div class="stack"><div class="box stack">
+<div class="row split"><label>Дата<input id="day" type="date" max="${today()}" value="${esc(d.day)}"></label><label>Вес тела, кг<input id="body" inputmode="decimal" maxlength="6" placeholder="По желанию" value="${esc(d.body)}"></label></div>
+<p class="tight">${d.i===4?'Выбери любые активности. Для бега укажи километры и минуты.':'Серые цифры — подсказки. Впиши вес и повторы, затем нажми ✓. «Запас» — сколько повторов ещё мог бы сделать. Можно пропустить.'}</p>
+<div class="row"><strong id="counter">${counter()}</strong>${btn('rest',ic('timer')+restName(),'text')}</div></div>
+${d.items.map((e,i)=>{
+const a=i===0?advice(e,d.i,d):null;
+const time=e.unit==='мин', cardio=time||e.unit==='км', prev=past(e,d)[0];
+return `<section class="box ex"><div class="row"><h3>${esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div>
+<div class="muted">${esc(noteFor(e,a))}</div>
+${suggestion(a,i)}
+${prev?`<div class="tight">Было · ${prev.sets.map(s=>esc(result(s,e))).join(' · ')}</div>`:''}
+<div class="set"><span>№</span><span>${time?'':esc(e.unit)}</span><span>${unitLabel(e)}</span><span>${cardio?'':'Запас'}</span><span>Готово</span></div>
+${e.sets.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span>${j+1}</span>
+${time?'<span></span>':field(i,j,'w',s.w,(a?(j<e.n&&a.kg?fmt(a.kg):'–'):prev?.sets[j]?.w||e.weight||'–'),e.unit)}
+${field(i,j,'r',s.r,e.distance?'мин':e.r.split('/')[j]||e.r.split('–')[0],'Число повторов или минут')}
+${cardio?'<span></span>':field(i,j,'z',s.z,'–','Запас')}
+<button class="check" aria-label="Готово, подход ${j+1}" aria-pressed="${s.ok}" data-a="mark" data-v="${i},${j}">${ic('check')}</button></div>`).join('')}
+<div class="row">${btn('more','+ Подход','text',i)}${e.sets.length>1&&!time?btn('repeat','Повторить вес','text',i):''}</div></section>`
+}).join('')}
+${btn('extra',ic('plus')+'Добавить упражнение','secondary')}
+<label>Заметки<textarea id="note" placeholder="Сон, самочувствие, техника…">${esc(d.note)}</textarea></label>
+${btn('finish',d.edit?'Сохранить изменения':'Завершить тренировку','primary')}</div></div>`
+}
+const counter=()=> 'Отмечено · '+marked(db.draft).length+' из '+db.draft.items.reduce((a,e)=>a+e.sets.length,0);
+const num=v=>Number(String(v).trim().replace(',','.'));
+const valid=(s,e)=>(e.unit==='мин'||(String(s.w).trim()!==''&&num(s.w)>=0&&num(s.w)<=2000))&&Number.isInteger(num(s.r))&&num(s.r)>0&&num(s.r)<10000&&(s.z===''||Number.isInteger(num(s.z))&&num(s.z)>=0&&num(s.z)<=99);
+function mark(b,i,j){
+const d=db.draft,e=d.items[i],s=e.sets[j];
+if(!s.ok&&!valid(s,e))return toast('Введи '+(e.unit==='мин'?'минуты':e.unit==='км'?'км и минуты':'кг и повторы. Без веса укажи 0 кг')+'.');
+s.ok=!s.ok;b.parentNode.classList.toggle('done',s.ok);b.setAttribute('aria-pressed',s.ok);
+if(!d.edit&&d.i<4){db.until=s.ok&&db.rest?Date.now()+1000*db.rest:0;tick()}
+$('#counter').textContent=counter();save()
+}
+function finish(){
+const d=db.draft;
+if(!d.day||d.day>today())return toast('Проверь дату');
+if(d.body!==''&&!(num(d.body)>0&&num(d.body)<600))return toast('Проверь вес тела');
+if(!marked(d).length)return toast('Отметь галочкой хотя бы один подход');
+if(d.items.some(e=>e.sets.some(s=>s.ok&&!valid(s,e))))return toast('Проверь отмеченные подходы');
+const skip=d.items.flatMap(e=>e.sets).filter(s=>!s.ok&&(s.r||s.w||s.z)).length;
+modal('Сохранить запись?',`<p>${date(d.day)} · ${counter()}</p><p>${skip?'Есть заполненные строки без галочки ('+skip+'). Они не попадут в историю.':'В историю попадут только отмеченные подходы.'}</p>${btn('confirm','Сохранить в историю','primary')}${btn('close','Вернуться','secondary')}`)
+}
+function confirmLog(){
+const d=db.draft;
+d.items=d.items.map(e=>({...e,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
+delete d.edit;
+db.logs=db.logs.filter(l=>l.id!==d.id).concat(d);
+db.draft=db.other.shift()||null;db.until=0;save();pick=next();tab=2;dialog.close();render(true);toast('В истории · дальше тренировка '+letter(pick))
+}
+const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const restName=()=>db.rest?'Отдых '+clock(db.rest):'Без таймера';
+function tick(){
+const el=$('#timer'),t=Math.ceil((db.until-Date.now())/1000);
+el.hidden=!db.until||t< -15;
+if(!el.hidden)el.innerHTML=`<div class="row"><strong>${t>0?'Отдых '+clock(t):'Время вышло'}</strong>${btn('longer','+30 с')}${btn('stop','Закрыть')}</div>`
+}
+setInterval(tick,1000);
+function rest(){modal('Таймер отдыха',`<p>Запускается после галочки в зале. Отсчёт виден в приложении, без фоновых уведомлений.</p>${[0,60,90,120,180,240,300].map(n=>btn('setrest',n?clock(n):'Отключить',db.rest===n?'primary':'secondary',n)).join('')}`)}
+function historyPage(){
+return `<div class="narrow">${top('История',btn('export','Скачать копию','alt'))}<div class="stack">${sorted().map(l=>`<article class="box stack"><div class="row"><div><small>${date(l.day)} ${l.body?' · '+esc(l.body)+' кг':''}</small><h2>${letter(l.i)} ${titleFor(l)}</h2></div>${btn('edit','Изменить','text',l.id)}</div>
+${l.items.map(e=>`<div class="entry"><strong>${esc(e.name)}</strong><p>${e.sets.map(s=>esc(result(s,e))).join(' · ')}</p></div>`).join('')}
+${l.note?`<p class="note">${esc(l.note)}</p>`:''}
+<div class="row"><small>Отмечено · ${marked(l).length}</small>${btn('del','Удалить','text',l.id)}</div></article>`).join('')||emptyPage('Здесь будут завершённые тренировки, заметки и результаты каждого подхода.')}</div></div>`
+}
+const emptyPage=t=>`<div class="box stack"><h2>Пока нет записей</h2><p>${t}</p>${btn('tab','К тренировке','primary',0)}</div>`;
+function chart(values){
+if(values.length<2)return '<p class="tight">График появится после двух записей с такими условиями.</p>';
+const lo=Math.min(...values),hi=Math.max(...values);
+const pts=values.map((v,i)=>[20+300*i/(values.length-1),hi===lo?70:118-94*(v-lo)/(hi-lo)]);
+return `<svg class="chart" viewBox="0 0 340 145" role="img" aria-label="Значения по порядку: ${values.join(', ')}"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#6fdaa4" stop-opacity=".4"/><stop offset="1" stop-color="#6fdaa4" stop-opacity=".04"/></linearGradient></defs>
+<path d="M20 24h300M20 71h300M20 118h300" stroke="#d3e2d9" stroke-dasharray="4 4"/>
+<path d="M${pts.join(' L')}V135H20Z" fill="url(#fill)"/>
+<polyline points="${pts.join(' ')}" fill="none" stroke="#087456" stroke-width="3" stroke-linejoin="round"/>
+${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5" fill="#087456" stroke="white" stroke-width="2"/><text x="${x}" y="${y-10}" text-anchor="middle" fill="#134637" font-size="12">${fmt(values[i])}</text>`).join('')}</svg>`
+}
+function progress(){
+let choices=[...new Set([bench.name,squat.name,dead.name,pull.name,'Вес тела',...plans.flatMap(p=>p.ex.map(e=>e.name)),...db.logs.flatMap(l=>l.items.map(e=>canonical(e.name)))])];
+if(!choices.includes(chosen))chosen=bench.name;
+const body=chosen==='Вес тела',e=plans.flatMap(p=>p.ex).concat(db.logs.flatMap(l=>l.items)).find(e=>e.name===chosen), cardio=['км','мин'].includes(e?.unit);
+const records=body?sorted().filter(l=>l.body).map(l=>({day:l.day,val:num(l.body)})):past(e).map(l=>{
+const best=l.sets.filter(s=>cardio||num(s.r)>=minReps).sort((a,b)=>num(b.w)-num(a.w)||num(b.r)-num(a.r))[0];
+return best?{day:l.day,val:num(e.unit==='мин'?best.r:best.w),best}:null}).filter(Boolean);
+const unit=body?'кг':e.unit;
+const series=records.slice(0,8).reverse();
+return `<div class="narrow">${top('Прогресс',btn('report','Отчёт за месяц','alt'))}<div class="stack"><div class="box stack">
+<label>Что сравнить<select id="choose">${choices.map(t=>`<option ${chosen===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+${cardio||body?'':`<label>Максимальный вес при заданном числе повторов<select id="reps">${[1,2,3,4,5,6,8,10,12,15].map(n=>`<option value="${n}" ${minReps===n?'selected':''}>${n===1?'Любое число':'От '+n}</option>`).join('')}</select></label>`}
+${records.length?`<div class="row"><div><small>Последний раз</small><div class="stat">${fmt(records[0].val)} ${esc(unit)}</div></div><div><small>${body?'Первая запись':'Лучший результат'}</small><h2>${fmt(body?records.at(-1).val:Math.max(...records.map(l=>l.val)))} ${esc(unit)}</h2></div></div>
+${chart(series.map(l=>l.val))}
+${series.length>1?`<small>По тренировкам · ${date(series[0].day)} — ${date(series.at(-1).day)}</small>`:''}
+${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${body?fmt(l.val)+' кг':esc(result(l.best,e))}</strong></div>`).join('')}`:'<p>Нет подходящих записей. Сохрани тренировку или измени выбор.</p>'}
+</div><div class="box stack"><h2>Спина за 8 дней</h2><div class="stat">${db.logs.filter(l=>(Date.parse(today())-Date.parse(l.day))<8*86400000).flatMap(l=>l.items.filter(e=>backExercises.has(canonical(e.name))).flatMap(e=>e.sets)).length} <span class="muted">подходов из 12 по плану</span></div><p class="tight">Подтягивания, тяга гантели, верхний и горизонтальный блоки. Подход на обе руки считается один раз. Старые подходы с упором грудью тоже учтены.</p></div></div></div>`
+}
+
+function options(){
+modal('Настройки',`${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
+${btn('guide','Программа и прибавка веса','secondary')}
+${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное сохранение','secondary')}<p>Нажми «Облачное сохранение», чтобы подключить GitHub. Независимую копию можно сохранить в «Файлы».</p>
+${btn('report','Отчёт за месяц','primary')}
+${btn('export','Сохранить копию JSON','secondary')}
+${btn('import','Добавить из копии JSON','secondary')}
+<h3>Перенос дневника</h3><p>Сохрани JSON из прежнего приложения в «Файлы» → «На iPhone». Нажми «Добавить из копии JSON» и выбери этот файл.</p>`)
+}
+function report(range='30'){
+const months=[...new Set([today().slice(0,7),...sorted().map(l=>l.day.slice(0,7))])];
+const from=range==='30'?new Date(Date.parse(today())-29*86400000).toISOString().slice(0,10):range+'-01';
+const to=range==='30'||range===today().slice(0,7)?today():new Date(Date.UTC(+range.slice(0,4),+range.slice(5),0)).toISOString().slice(0,10);
+const logs=sorted().reverse().filter(l=>l.day>=from&&l.day<=to), gym=logs.filter(l=>l.i<4);
+const rows=['Flashdragon · '+date(from)+' — '+date(to),'Зал — '+gym.length+' | Вне зала — '+(logs.length-gym.length)+' | Подходы в зале — '+gym.flatMap(marked).length,'Цели — жим, присед, становая, рост спины. Цикл A–D через день.','Веса в кг, на брусьях и в подтягиваниях только добавочный вес. Запас указан в повторах.'];
+const weights=logs.filter(l=>l.body).map(l=>l.body);
+if(weights.length)rows.push('Вес тела — '+weights[0]+' → '+weights.at(-1)+' кг');
+rows.push('','ДИНАМИКА · самый тяжёлый подход в первой и последней тренировке каждого упражнения');
+for(const name of new Set(gym.flatMap(l=>l.items.map(e=>canonical(e.name))))){
+const entries=gym.flatMap(l=>l.items.filter(e=>canonical(e.name)===name).map(e=>result([...e.sets].sort((a,b)=>num(b.w)-num(a.w)||num(b.r)-num(a.r))[0],e)));
+rows.push(name+' — '+entries[0]+(entries.length>1?' → '+entries.at(-1):'')+' · тренировок '+entries.length)
+}
+rows.push('','ВСЕ ПОДХОДЫ');
+for(const l of logs){
+rows.push('',l.day+' · '+letter(l.i)+' '+titleFor(l)+(l.body?' · '+l.body+' кг':''));
+for(const e of l.items)rows.push(e.name+' — '+e.sets.map(s=>result(s,e)).join(' / '));
+if(l.note)rows.push('Заметка — '+l.note);
+}
+modal('Отчёт за месяц',`<label>Период<select id="period"><option value="30">Последние 30 дней</option>${months.map(m=>`<option value="${m}" ${m===range?'selected':''}>${new Date(m+'-01T12:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</option>`).join('')}</select></label>
+${logs.length?`<p>Включены вес тела и заметки. Проверь текст перед отправкой.</p><textarea id="report" style="min-height:180px">${esc(rows.join('\n'))}</textarea>
+${btn('share','Поделиться отчётом','primary')}${btn('txt','Скачать файл TXT','secondary')}${btn('copy','Скопировать текст','secondary')}<small id="msg"></small>`:'<p>В этот период ещё нет сохранённых тренировок.</p>'}`)
+}
+function validLog(l,draft=false){
+return l&&Number.isSafeInteger(l.id)&&Number.isInteger(l.i)&&l.i>=0&&l.i<5&&((draft&&l.day==='')||(/^\d{4}-\d\d-\d\d$/.test(l.day)&&isFinite(Date.parse(l.day))))&&typeof l.day==='string'&&typeof l.note==='string'&&typeof l.body==='string'&&Array.isArray(l.items)&&l.items.length&&l.items.every(e=>typeof e.name==='string'&&typeof e.r==='string'&&(!e.tip||typeof e.tip==='string')&&(!e.weight||['number','string'].includes(typeof e.weight))&&typeof e.n==='number'&&['кг','+ кг','мин','км'].includes(e.unit)&&Array.isArray(e.sets)&&e.sets.length&&e.sets.every(s=>[s.w,s.r,s.z].every(v=>typeof v==='string')&&typeof s.ok==='boolean'&&(draft||s.ok&&valid(s,e))))
+}
+let temp;
+
+document.addEventListener('input',ev=>{
+const el=ev.target,d=db.draft;
+if(!d)return;
+if(el.dataset.field){
+const [i,j,k]=el.dataset.field.split(',');d.items[i].sets[j][k]=el.value
+}else if(['day','body','note'].includes(el.id)){d[el.id]=el.value}else return;
+save()
+});
+document.addEventListener('change',ev=>{
+const el=ev.target;
+if(el.id==='day'&&db.draft){db.draft.day=el.value;save();render()}
+if(el.id==='period')report(el.value);
+if(el.id==='choose'){chosen=el.value;minReps=1;render()}
+if(el.id==='reps'){minReps=+el.value;render()}
+});
+document.addEventListener('click',async ev=>{
+const b=ev.target.closest('button[data-a]');if(!b)return;
+const {a,v=''}=b.dataset,n=+v,d=db.draft;
+switch(a){
+case 'tab':tab=n;render(true);break;
+case 'options':options();break;
+case 'cloud':cloudDialog();break;
+case 'setup':setupForm();break;
+case 'connectFD':b.disabled=true;b.textContent='Проверяю…';await setupConnection();b.disabled=false;b.textContent='Проверить и подключить';break;
+case 'disconnectFD':if(syncing)return toast('Дождись завершения синхронизации');await deviceKey(prefix,null);localStorage.removeItem(prefix+'repo');repoId=null;state(localOnly);cloudDialog();break;
+case 'kgFD':weightSetup();break;
+case 'storeKg':{const k=baseKG.map((_,i)=>num($('#kg'+i).value));if(!weightsOK(k))return toast('Проверь веса');localStorage.setItem('FD-kg',JSON.stringify(k));location.reload();break}
+case 'sync':state('Синхронизация…');schedule();break;
+case 'drafts':modal('Другие черновики',db.other.map(l=>btn('resume',esc(titleFor(l)+' · '+date(l.day)),'secondary',l.id)).join(''));break;
+case 'resume':{
+const draft=db.other.find(l=>l.id===n);if(!draft){dialog.close();break}
+db.other=db.other.filter(l=>l.id!==n);if(db.draft)db.other.push(db.draft);db.draft=draft;db.until=0;save();dialog.close();render(true);break}
+
+case 'guide':guide();break;
+case 'close':dialog.close();break;
+case 'pick':pick=n;render();break;
+case 'info':info(n);break;
+case 'ladder':db.ladder=!ladderOn();db.program=2;save();render();break;
+case 'start':start();break;
+case 'mark':mark(b,...v.split(',').map(Number));break;
+case 'more':d.items[n].sets.push(empty());save();render();break;
+case 'usekg':{
+const e=d?.items[n],a=e&&advice(e,d.i,d);
+if(!a?.kg||!b.textContent.includes(fmt(a.kg)+' кг')){render();toast('Подсказка обновилась. Проверь вес.');break}
+let count=0;
+e.sets.slice(0,e.n).forEach((s,j)=>{
+ if(s.ok||s.w.trim()!=='')return;
+ s.w=fmt(a.kg);count++;
+ document.querySelector('[data-field="'+n+','+j+',w"]').value=s.w;
+});
+if(count)save();
+toast(count?'Заполнил пустые поля веса. Цифры можно изменить.':'Вес уже введён. Чтобы заменить, отредактируй его вручную.');break}
+case 'repeat':{
+const e=d.items[n],s=[...e.sets].reverse().find(s=>s.w!=='')||past(e,d)[0]?.sets[0];
+if(!s)return toast('Сначала введи вес в одной строке');
+e.sets.forEach(t=>{if(!t.w&&!t.ok)t.w=s.w});save();render();break}
+case 'extra':modal('Новое упражнение',`<label>Название<input id="extra" maxlength="60" placeholder="Например, тяга штанги в наклоне"></label><label>Подходы<input id="count" inputmode="numeric" value="3"></label><label>Повторы<input id="goal" inputmode="numeric" value="10"></label><p>Упражнение добавится в текущую тренировку.</p>${btn('add','Добавить','primary')}<small id="msg"></small>`);break;
+case 'add':{
+let t=$('#extra').value.trim(),m=+$('#count').value,r=+$('#goal').value;
+if(!t||t==='Вес тела'||!Number.isInteger(m)||m<1||m>20||!Number.isInteger(r)||r<1||r>999||d.items.some(e=>e.name===t)){$('#msg').textContent='Проверь название, подходы (1–20) и повторы (1–999).';return}
+const orig=plans.flatMap(p=>p.ex).find(e=>e.name===t);
+d.items.push(item(E(t,m,String(r),'gym',orig?.tip,'',orig?.unit)));save();dialog.close();render();[...document.querySelectorAll('.ex')].at(-1).scrollIntoView();break}
+case 'rest':rest();break;
+case 'setrest':db.rest=n;db.until=0;save();dialog.close();render();break;
+case 'longer':db.until=Math.max(Date.now(),db.until)+30000;save();tick();break;
+case 'stop':db.until=0;save();tick();break;
+case 'cancel':modal('Отменить изменения?',`<p>Несохранённые изменения пропадут. Завершённые тренировки останутся в истории.</p>${btn('discard','Отменить изменения','danger')}${btn('close','Продолжить тренировку','secondary')}`);break;
+case 'discard':db.draft=db.other.shift()||null;db.until=0;save();dialog.close();pick=next();render(true);break;
+case 'finish':finish();break;
+case 'confirm':confirmLog();break;
+case 'edit':if(d)return toast('Сначала заверши или сбрось открытую тренировку');
+db.draft={...JSON.parse(JSON.stringify(db.logs.find(l=>l.id===n))),edit:true};tab=0;save();render(true);break;
+case 'del':if(d?.id===n)return toast('Сначала закончи правку этой записи');
+modal('Удалить тренировку?',`<p>Запись от ${date(db.logs.find(l=>l.id===n).day)} будет удалена с устройства и из текущей копии. В истории GitHub останутся предыдущие версии.</p>${btn('remove','Удалить','danger',n)}${btn('close','Отмена','secondary')}`);break;
+case 'remove':db.logs=db.logs.filter(l=>l.id!==n);pick=next();save();dialog.close();render();break;
+case 'export':download('Flashdragon-'+today()+'.json',JSON.stringify({...db,version:1}),'application/json');break;
+case 'import':await importFD();break;
+case 'restore':mergeCopy();break;
+case 'report':report();break;
+case 'txt':download('Flashdragon-'+$('#period').value+'-'+today()+'.txt','\uFEFF'+$('#report').value);break;
+case 'share':
+if(navigator.share){try{await navigator.share({text:$('#report').value,title:'Flashdragon · Отчёт'})}catch(err){if(err.name!=='AbortError')$('#msg').textContent='Скачай файл или скопируй текст ниже.'}break}
+case 'copy':try{await native('copy',{text:$('#report').value});$('#msg').textContent='Текст скопирован'}catch{$('#report').select();$('#msg').textContent='Выбери «Скопировать» для выделенного текста.'}break;
+}
+});
+render();
+cacheFD();startCloud();
+
+})();
+
+

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 310">
+<defs>
+<linearGradient id="metal" x2="0" y2="1"><stop stop-color="#709592"/><stop offset=".18" stop-color="#f0ffeb"/><stop offset=".35" stop-color="#bbd9ce"/><stop offset=".63" stop-color="#597b74"/><stop offset=".9" stop-color="#254445"/><stop offset="1" stop-color="#719b8d"/></linearGradient>
+<linearGradient id="rim" x2="0.2" y2="1"><stop stop-color="#d8ff87"/><stop offset=".22" stop-color="#93ce5c"/><stop offset=".59" stop-color="#4f9241"/><stop offset=".95" stop-color="#215b43"/></linearGradient>
+<linearGradient id="face" x2=".78" y2="1"><stop stop-color="#ebffa6"/><stop offset=".5" stop-color="#c1f75d"/><stop offset="1" stop-color="#83bf4a"/></linearGradient>
+<linearGradient id="black" x2="0" y2="1"><stop stop-color="#50867a"/><stop offset=".15" stop-color="#204d44"/><stop offset=".55" stop-color="#062c29"/><stop offset=".9" stop-color="#031e1b"/><stop offset="1" stop-color="#306052"/></linearGradient>
+<pattern id="knurl" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0L4 4M0 4L4 0" stroke="#05281f" stroke-opacity=".5" stroke-width=".7"/></pattern>
+<g id="disc">
+<path d="M-30-121H0V121H-30A73 121 0 0 1-30-121" fill="url(#black)" stroke="#0a2822" stroke-width="2"/>
+<ellipse rx="73" ry="121" fill="#163a32" stroke="#011e19" stroke-width="2"/>
+<ellipse rx="72" ry="119" fill="none" stroke="#71a790" stroke-width="1.5"/>
+</g></defs>
+<g transform="translate(200 154) rotate(-32)">
+<rect x="-237" y="-10" width="275" height="20" fill="url(#metal)"/><rect x="-237" y="-10" width="155" height="20" fill="url(#knurl)"/>
+<rect x="-99" y="-22" width="36" height="44" rx="6" fill="url(#metal)"/>
+<use href="#disc" x="-49"/><use href="#disc" x="-19"/>
+<path d="M-19-121H9V121H-19A73 121 0 0 1-19-121" fill="url(#rim)" stroke="#09261d" stroke-width="2"/>
+<g transform="translate(9) scale(.606 1)">
+<circle r="121" fill="url(#face)" stroke="#e1ff9d" stroke-width="2"/>
+<circle r="111" fill="none" stroke="#639739" stroke-width="2"/>
+<circle r="109" fill="none" stroke="#ecffac" stroke-width="2"/>
+<circle r="78" fill="url(#rim)" stroke="#eaff86" stroke-width="4"/>
+<circle cx="-4" cy="-2" r="73" fill="url(#face)" stroke="#6b9f3c" stroke-width="2"/>
+<path d="M-99-22v44M99-22v44" stroke="#629834" stroke-width="6" stroke-linecap="round"/>
+<g fill="#4d7f2a" font-family="Arial,sans-serif" font-weight="900" font-size="24" text-anchor="middle"><text y="-85">20 KG</text><text transform="rotate(180)" y="-85">20 KG</text></g>
+<circle r="48" stroke="#669e3d" stroke-width="3" fill="url(#face)"/>
+<circle r="39" fill="#1b4332"/><circle r="31" fill="url(#metal)"/><circle r="24" fill="#062c29"/>
+</g>
+<rect x="8" y="-21" width="91" height="42" fill="url(#metal)"/>
+<ellipse cx="99" rx="13" ry="21" fill="#204039" stroke="#c1e0cf" stroke-width="2"/>
+<ellipse cx="100" rx="9" ry="16" fill="#061f1d" stroke="#638579" stroke-width="2"/>
+</g></svg>
