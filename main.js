@@ -2,6 +2,8 @@
 'use strict';
 const $=q=>document.querySelector(q), main=$('main'), dialog=$('dialog');
 const icons={
+arrow:'M3 12h17M13 5l7 7-7 7',
+home:'M3 10 12 3l9 7v11h-6v-8H9v8H3z',
 gym:'M2 9v6M5 6v12M8 8v8M2 12h20M16 8v8M19 6v12M22 9v6',
 stats:'M3 19h18M5 15V9m7 6V4m7 11v-4',
 history:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l4 2',
@@ -161,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-1');
+  const c=await caches.open('flashdragon-pwa-2');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -456,7 +458,7 @@ function toast(t){clearTimeout(timeout);$('#toast').textContent=t;$('#toast').hi
 function modal(t,body){dialog.innerHTML=`<div class="row"><h2>${t}</h2><button class="circle" aria-label="Закрыть" data-a="close">${ic('close')}</button></div><div class="stack">${body}</div>`;if(!dialog.open)dialog.showModal()}
 function top(t,b=''){return `<div class="row top"><div><div class="date">${date(undefined,true)}</div><h1>${t}</h1></div>${b}</div>`}
 function render(up=false){
-$('nav').innerHTML=['Тренировка','Прогресс','История'].map((t,i)=>btn('tab',ic(['gym','stats','history'][i])+t,tab===i?'on':'',i)).join('');
+$('nav').innerHTML=['Тренировка','Прогресс','История'].map((t,i)=>btn('tab',ic(['home','stats','history'][i])+t,tab===i?'on':'',i)).join('');
 main.innerHTML=tab===0?(db.draft?active():home()):tab===1?progress():historyPage();
 if(tab===0&&db.other.length){
   const button=document.createElement('button');button.className='secondary drafts';button.dataset.a='drafts';
@@ -511,22 +513,40 @@ return target(e)+(a?.kg?' · '+fmt(a.kg)+' кг':'');
 }
 
 function home(){
-const p=plans[pick],list=exs(pick), off=pick===4, nextD=lastGym()?new Date(lastGym().day+'T12:00:00'):null;
-if(nextD)nextD.setDate(nextD.getDate()+2);
-return top('<span class=hello>Привет, мой господин!</span>',btn('pick',ic(off?'gym':'run')+(off?'В зал':'Вне зала'),'alt',off?next():4))+`
-<div class="cols"><div class="stack">
-<div class="hero"><img src="./plate.svg" alt="">
-<div class="eyebrow">${off?'Вне зала':letter(pick)+' · День '+(2*pick+1)}</div>
-<h2>${p.hero}</h2>
-<p>${off?'По самочувствию':list.length+' упражн. · '+list.reduce((s,e)=>s+e.n,0)+' подх.'}</p>
-${btn('start',off?'Записать активность':'Начать тренировку','primary')}</div>
-<div class="box"><div class="row"><h2>Цикл A–D</h2>${btn('guide','Как тренироваться','text')}</div>
-<div class="cycle">${plans.slice(0,4).map((q,i)=>btn('pick',letter(i)+'<small>'+q.short+'</small>',pick===i?'on':'',i)).join('')}</div>
-<p class="tight">${nextD?'По плану '+letter(next())+' · '+nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'Зал через день · 4 тренировки за 8 дней'}</p>
-${!off?'<div class="restday"><strong>День '+(2*pick+2)+'</strong><span>'+restDays[pick]+'</span></div>':lastGym()?'<div class="restday"><strong>После '+letter(lastGym().i)+'</strong><span>'+restDays[lastGym().i]+'</span></div>':''}</div></div>
-<div class="box"><div class="row"><h2>${off?'Активности':'Упражнения'}</h2><span class="tag">${off?'На выбор':p.sub}</span></div>
-${list.map((e,j)=>btn('info',`<span class="pic">${ic(e.icon)}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('next')}`,'planRow',j)).join('')}
-${pick===1?'<br><br>'+btn('ladder',ladderOn()?'Вернуть 3 × 5':'Выбрать лесенку 10–8–6–4–2','secondary'):''}</div></div>`}
+ const p=plans[pick],list=exs(pick),off=pick===4,prev=lastGym(),nextD=prev?new Date(prev.day+'T12:00:00'):null;
+ if(nextD)nextD.setDate(nextD.getDate()+2);
+ const total=list.reduce((s,e)=>s+e.n,0);
+ const sessions=sorted().filter(l=>l.i<4&&l.day<=today()&&Date.parse(today())-Date.parse(l.day)<30*86400000);
+ const rest=off?prev?.i:pick;
+
+ return top('<span class=hello>Привет, мой господин!</span>',btn('pick',ic(off?'home':'run')+(off?'В зал':'Вне зала'),'alt',off?next():4))+`
+ <div class="cols"><div class="feature">
+ <section class="hero shot${pick}" aria-live="polite">
+ <img src="./${pick}.jpg" alt="" fetchpriority="high">
+ <div class="eyebrow">${off?'Вне зала':'День 0'+(2*pick+1)+' / 08'}</div>
+ <div class="caption"><div class="edition">${off?'Восстановление':letter(pick)+' &nbsp; / &nbsp; '+p.sub}</div>
+ <h2>${p.hero}</h2>
+ <p>${off?'По самочувствию':list.length+' упражнений <b>·</b> '+total+' подходов'}</p></div>
+ ${btn('start',(off?'Записать активность':'Начать тренировку')+ic('arrow'),'primary')}</section>
+ <div class="cycle" role="group" aria-label="Выбор тренировки">${plans.slice(0,4).map((q,i)=>`<button data-a="pick" data-v="${i}" aria-label="${letter(i)} · ${q.title}" aria-pressed="${pick===i}" class="${pick===i?'on':''}"><b>${letter(i)}</b><small>${q.short}</small></button>`).join('')}</div>
+ <div class="nextup">${nextD?'По плану &nbsp; '+letter(next())+' · '+nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'Зал через день · 4 тренировки за 8 дней'}</div></div>
+ <section class="roster"><div class="row heading"><h2>${off?'Активности':'Упражнения'}</h2>${btn('guide','План на 8 дней'+ic('next'),'text')}</div>
+ ${list.map((e,j)=>btn('info',`<span class="num">0${j+1}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('next')}`,'planRow',j)).join('')}
+ ${pick===1?btn('ladder',ladderOn()?'Вернуть 3 × 5':'Выбрать лесенку 10–8–6–4–2','secondary ladder'):''}
+ ${rest!=null?`<div class="recovery">${ic('run')}<div><small>День 0${rest*2+2} · Восстановление</small>${restDays[rest]}</div></div>`:''}</section></div>
+ <section class="summary row"><h2>За 30 дней</h2><div><b>${sessions.length}</b> Силовых</div><div><b>${sessions.reduce((s,l)=>s+marked(l).length,0)}</b> Подходов</div>${btn('report','Отчёт'+ic('arrow'),'text')}</section>`
+}
+let swipe;
+main.addEventListener('touchstart',ev=>{
+ swipe=ev.touches.length===1&&ev.target.closest('.hero')&&!ev.target.closest('button')?ev.touches[0]:null
+},{passive:true});
+main.addEventListener('touchend',ev=>{
+ if(!swipe||!ev.changedTouches.length)return;
+ const t=ev.changedTouches[0],x=t.clientX-swipe.clientX,y=t.clientY-swipe.clientY;
+ swipe=null;
+ if(pick<4&&Math.abs(x)>55&&Math.abs(x)>Math.abs(y)*1.8){pick=(pick+(x<0?1:3))%4;render()}
+},{passive:true});
+
 function guide(){modal('План на 8 дней',`<p>Иди по кругу A, B, C, D через день. При пропуске продолжай с очередной буквы. Беги в разговорном темпе. Активности между силовыми можно записать через «Вне зала».</p>${scheduleView()}
 <h3>Ориентиры на старте</h3><p>Проверь начальные веса в настройках. Подсказки можно менять.
 </p>
@@ -552,7 +572,7 @@ return `<div class="narrow">${top(d.edit?'Правка записи':(d.i<4?lett
 <div class="stack"><div class="box stack">
 <div class="row split"><label>Дата<input id="day" type="date" max="${today()}" value="${esc(d.day)}"></label><label>Вес тела, кг<input id="body" inputmode="decimal" maxlength="6" placeholder="По желанию" value="${esc(d.body)}"></label></div>
 <p class="tight">${d.i===4?'Выбери любые активности. Для бега укажи километры и минуты.':'Серые цифры — подсказки. Впиши вес и повторы, затем нажми ✓. «Запас» — сколько повторов ещё мог бы сделать. Можно пропустить.'}</p>
-<div class="row"><strong id="counter">${counter()}</strong>${btn('rest',ic('timer')+restName(),'text')}</div></div>
+<div class="row"><strong id="counter">${counter()}</strong>${btn('rest',ic('timer')+restName(),'text')}</div><div class='track'><i style='width:${donePct(d)}%'></i></div></div>
 ${d.items.map((e,i)=>{
 const a=i===0?advice(e,d.i,d):null;
 const time=e.unit==='мин', cardio=time||e.unit==='км', prev=past(e,d)[0];
@@ -572,7 +592,9 @@ ${btn('extra',ic('plus')+'Добавить упражнение','secondary')}
 <label>Заметки<textarea id="note" placeholder="Сон, самочувствие, техника…">${esc(d.note)}</textarea></label>
 ${btn('finish',d.edit?'Сохранить изменения':'Завершить тренировку','primary')}</div></div>`
 }
-const counter=()=> 'Отмечено · '+marked(db.draft).length+' из '+db.draft.items.reduce((a,e)=>a+e.sets.length,0);
+const totalSets=d=>d.items.reduce((a,e)=>a+e.sets.length,0);
+const donePct=d=>100*marked(d).length/Math.max(1,totalSets(d));
+const counter=()=> 'Отмечено · '+marked(db.draft).length+' из '+totalSets(db.draft);
 const num=v=>Number(String(v).trim().replace(',','.'));
 const valid=(s,e)=>(e.unit==='мин'||(String(s.w).trim()!==''&&num(s.w)>=0&&num(s.w)<=2000))&&Number.isInteger(num(s.r))&&num(s.r)>0&&num(s.r)<10000&&(s.z===''||Number.isInteger(num(s.z))&&num(s.z)>=0&&num(s.z)<=99);
 function mark(b,i,j){
@@ -580,7 +602,7 @@ const d=db.draft,e=d.items[i],s=e.sets[j];
 if(!s.ok&&!valid(s,e))return toast('Введи '+(e.unit==='мин'?'минуты':e.unit==='км'?'км и минуты':'кг и повторы. Без веса укажи 0 кг')+'.');
 s.ok=!s.ok;b.parentNode.classList.toggle('done',s.ok);b.setAttribute('aria-pressed',s.ok);
 if(!d.edit&&d.i<4){db.until=s.ok&&db.rest?Date.now()+1000*db.rest:0;tick()}
-$('#counter').textContent=counter();save()
+$('#counter').textContent=counter();$('.track i').style.width=donePct(d)+'%';save()
 }
 function finish(){
 const d=db.draft;
@@ -618,7 +640,7 @@ function chart(values){
 if(values.length<2)return '<p class="tight">График появится после двух записей с такими условиями.</p>';
 const lo=Math.min(...values),hi=Math.max(...values);
 const pts=values.map((v,i)=>[20+300*i/(values.length-1),hi===lo?70:118-94*(v-lo)/(hi-lo)]);
-return `<svg class="chart" viewBox="0 0 340 145" role="img" aria-label="Значения по порядку: ${values.join(', ')}"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#6fdaa4" stop-opacity=".4"/><stop offset="1" stop-color="#6fdaa4" stop-opacity=".04"/></linearGradient></defs>
+return `<svg class="chart" viewBox="0 0 340 145" role="img" aria-label="Значения по порядку: ${values.join(', ')}"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#ff4039" stop-opacity=".4"/><stop offset="1" stop-color="#ff4039" stop-opacity=".04"/></linearGradient></defs>
 <path d="M20 24h300M20 71h300M20 118h300" stroke="#d3e2d9" stroke-dasharray="4 4"/>
 <path d="M${pts.join(' L')}V135H20Z" fill="url(#fill)"/>
 <polyline points="${pts.join(' ')}" fill="none" stroke="#087456" stroke-width="3" stroke-linejoin="round"/>
@@ -650,7 +672,7 @@ ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное с
 ${btn('report','Отчёт за месяц','primary')}
 ${btn('export','Сохранить копию JSON','secondary')}
 ${btn('import','Добавить из копии JSON','secondary')}
-<h3>Перенос дневника</h3><p>Сохрани JSON из прежнего приложения в «Файлы» → «На iPhone». Нажми «Добавить из копии JSON» и выбери этот файл.</p>`)
+<details><summary>Фотографии · Unsplash</summary><div class="stack credits"><a href="https://unsplash.com/photos/man-is-working-out-at-the-gym-O3UrNIU1FVQ" target="_blank" rel="noopener noreferrer">A · Jakub Klucký ↗</a><a href="https://unsplash.com/photos/man-taking-exercise-BNrqnvtzXio" target="_blank" rel="noopener noreferrer">B · Alora Griffiths ↗</a><a href="https://unsplash.com/photos/a-man-doing-a-bench-press-with-a-barbell-AcJBqClio3g" target="_blank" rel="noopener noreferrer">C · Lisa Marie Theck ↗</a><a href="https://unsplash.com/photos/shirtless-man-lifting-barbell-in-gym-9dzWZQWZMdE" target="_blank" rel="noopener noreferrer">D · Anastase Maragos ↗</a><a href="https://unsplash.com/photos/a-black-and-white-photo-of-a-man-running-yZHFHFakO8I" target="_blank" rel="noopener noreferrer">Бег · Ben Moreland ↗</a></div></details><h3>Перенос дневника</h3><p>Сохрани JSON из прежнего приложения в «Файлы» → «На iPhone». Нажми «Добавить из копии JSON» и выбери этот файл.</p>`)
 }
 function report(range='30'){
 const months=[...new Set([today().slice(0,7),...sorted().map(l=>l.day.slice(0,7))])];
@@ -715,7 +737,7 @@ db.other=db.other.filter(l=>l.id!==n);if(db.draft)db.other.push(db.draft);db.dra
 
 case 'guide':guide();break;
 case 'close':dialog.close();break;
-case 'pick':pick=n;render();break;
+case 'pick':pick=n;render();if(ev.detail===0)main.querySelector('.cycle .on')?.focus({preventScroll:true});break;
 case 'info':info(n);break;
 case 'ladder':db.ladder=!ladderOn();db.program=2;save();render();break;
 case 'start':start();break;

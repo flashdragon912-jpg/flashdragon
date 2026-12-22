@@ -1,6 +1,10 @@
-const shell='flashdragon-pwa-1';
-const items=['./index.html','./style.css','./main.js','./icon.png','./plate.svg','./app.webmanifest'];
-self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(shell);await c.addAll(items);await self.skipWaiting()})()));
+const shell='flashdragon-pwa-2';
+const items=['./index.html','./style.css?v=2','./main.js?v=2','./icon.png','./app.webmanifest','./oswald.ttf','./0.jpg','./1.jpg','./2.jpg','./3.jpg','./4.jpg'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(shell);
+ await c.addAll(items.map(path=>new Request(path,{cache:'reload'})));
+ await self.skipWaiting();
+})()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
  const r=e.request;
