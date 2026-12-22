@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-7');
+  const c=await caches.open('flashdragon-pwa-8');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -606,32 +606,70 @@ function compactGoal(e,j){
 return target(e)+(a?.kg?' · '+fmt(a.kg)+' кг':'');
 }
 
+const cover=(i,extra='')=>`<img class="coverArt shotArt${i} ${extra}" src="./${i}.jpg" alt="" aria-hidden="true">`;
+const pairImage=e=>{
+ const m=forms.get(canonical(e.name));
+ return m?`<img class="formThumb" src="./m${m.pair}1.jpg" alt="" loading="lazy">`:''
+};
 function home(){
  shownDay=today();
  const p=plans[pick],list=exs(pick),off=pick===4,prev=lastGym(),nextD=prev?new Date(prev.day+'T12:00:00'):null;
  if(nextD)nextD.setDate(nextD.getDate()+2);
- const total=list.reduce((s,e)=>s+e.n,0);
- const sessions=sorted().filter(l=>l.i<4&&l.day<=today()&&Date.parse(today())-Date.parse(l.day)<30*86400000);
- const rest=off?prev?.i:pick;
-
- return top('<span class=hello>Привет, мой господин!</span>',btn('pick',ic(off?'home':'run')+(off?'В зал':'Вне зала'),'alt',off?next():4))+`
+ const total=list.reduce((s,e)=>s+e.n,0),rest=off?prev?.i:pick;
+ const sessions=sorted().filter(l=>l.i<4&&l.day<=today()&&days(today(),l.day)<30);
+ const phase=period(),w=phase.week;
+ const heroTitles=['Жим<br>и спина','Присед<br>и плечи','Жим<br>и спина','Тяга<br>и ноги','Лёгкий<br>день'];
+ const schedule=nextD?nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'через день';
+ return `<div class="editionHome">
+ <div class="welcome row"><h1 class="hello">Привет, мой господин!</h1><span>${new Date().toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'})}</span></div>
  <div class="cols"><div class="feature">
  <section class="hero shot${pick}" aria-live="polite">
  <img src="./${pick}.jpg" alt="" fetchpriority="high">
- <div class="eyebrow">${off?'Вне зала':'День 0'+(2*pick+1)+' / 08'}</div>
- <div class="caption"><div class="edition">${off?'Восстановление':letter(pick)+' &nbsp; / &nbsp; '+p.sub}</div>
- <h2>${p.hero}</h2>
- <p>${off?'По самочувствию':list.length+(list.length===4?' упражнения':' упражнений')+' <b>·</b> '+total+' подходов'}</p></div>
- ${btn('start',(off?'Записать активность':'Начать тренировку')+ic('arrow'),'primary')}</section>
- ${off?'':weekBar(period())}
- <div class="cycle" role="group" aria-label="Выбор тренировки">${plans.slice(0,4).map((q,i)=>`<button data-a="pick" data-v="${i}" aria-label="${letter(i)} · ${q.title}" aria-pressed="${pick===i}" class="${pick===i?'on':''}"><b>${letter(i)}</b><small>${q.short}</small></button>`).join('')}</div>
- <div class="nextup">${nextD?'По плану &nbsp; '+letter(next())+' · '+nextD.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'Зал через день · 4 тренировки за 8 дней'}</div></div>
- <section class="roster"><div class="row heading"><h2>${off?'Активности':'Упражнения'}</h2>${btn('guide','План на 8 дней'+ic('next'),'text')}</div>
- ${list.map((e,j)=>btn('info',`<span class="num">0${j+1}</span><span><strong>${e.name}</strong><small>${compactGoal(e,j)}</small></span>${ic('frame').replace('<svg ','<svg class="formIcon" ')}`,'planRow',j)).join('')}
- ${pick===1&&!easy(period().week)?btn('ladder',ladderOn()?'Вернуть присед по неделям':'Вместо плана · лесенка 10–8–6–4–2','secondary ladder'):''}
- ${rest!=null?`<div class="recovery">${ic('run')}<div><small>День 0${rest*2+2} · Восстановление</small>${restDays[rest]}</div></div>`:''}</section></div>
- <section class="summary row"><h2>За 30 дней</h2><div><b>${sessions.length}</b> Силовых</div><div><b>${sessions.reduce((s,l)=>s+marked(l).length,0)}</b> Подходов</div>${btn('report','Отчёт'+ic('arrow'),'text')}</section>`
+ <div class="posterTop">
+ ${off?'<span class="overline">Восстановление</span>':btn('weeks',`<span>Неделя ${w} / 13 ${ic('next')}</span><span class="ticks" aria-hidden="true">${wave.map((_,i)=>'<i class="'+(i+1<=w?'now':'')+'"></i>').join('')}</span>`,'posterWeek')}
+ ${btn('pick',ic(off?'home':'run')+(off?'В зал':'Вне зала'),'switchDay',off?next():4)}
+ </div>
+ <div class="caption">
+ <div class="posterDay">${off?'Активность':`<b>${letter(pick)}</b>${p.sub}`}</div>
+ <h2>${heroTitles[pick]}</h2>
+ <p>${off?'По самочувствию':list.length+(list.length===4?' упражнения':' упражнений')+' <b>·</b> '+total+' подходов'}</p>
+ </div>
+ ${btn('start',(off?'Записать активность':'Начать тренировку')+'<span>'+ic('arrow')+'</span>','primary')}</section>
+ <div class="cycle" role="group" aria-label="Выбор тренировки">${plans.slice(0,4).map((q,i)=>`<button data-a="pick" data-v="${i}" aria-label="${letter(i)} · ${q.title}" aria-pressed="${pick===i}" class="${pick===i?'on':''}">${cover(i)}<b>${letter(i)}</b><small>${q.short}</small></button>`).join('')}</div>
+ ${off?'':`<button data-a="weeks" class="phaseStrip"><span>${phase.reset?'После перерыва · ':''}${wave[w-1][0]} · запас ${reserve(w)}</span><strong>Весь план ${ic('next')}</strong></button>`}
+ </div>
+ <section class="roster"><div class="row heading"><h2>${off?'Активности':'Упражнения'}</h2>${btn('guide','Цикл A–D'+ic('next'),'text')}</div>
+ ${list.map((e,j)=>btn('info',`<span class="thumb">${pairImage(e)}<i>0${j+1}</i></span><span class="rowDesc"><strong>${e.name}</strong><small>${esc(compactGoal(e,j))}</small></span>${ic('next')}`,'planRow',j)).join('')}
+ ${pick===1&&!easy(w)?btn('ladder',ladderOn()?'Вернуть присед по неделям':'Вместо плана · лесенка 10–8–6–4–2','secondary ladder'):''}
+ ${rest!=null?`<div class="recovery">${ic('run')}<div><small>День 0${rest*2+2} · Восстановление</small>${restDays[rest]}</div></div>`:''}
+ <div class="nextup">По плану · ${letter(next())} · ${schedule}</div></section></div>
+ <section class="summary row"><h2>За 30 дней</h2><div><b>${sessions.length}</b> Силовых</div><div><b>${sessions.reduce((s,l)=>s+marked(l).length,0)}</b> Подходов</div>${btn('report','Отчёт'+ic('arrow'),'text')}</section></div>`
 }
+const keyLifts=[bench,squat,dead,pull];
+function liftDeck(){
+ return '<div class="liftDeck" role="group" aria-label="Быстрый выбор движения">'+keyLifts.map((e,i)=>{
+  const last=past(e)[0],best=last?.sets.slice().sort((a,b)=>num(b.w)-num(a.w)||num(b.r)-num(a.r))[0];
+  return `<button data-a="lift" data-v="${i}" aria-pressed="${chosen===e.name}">${cover([0,1,3,2][i])}<span>${['Жим','Присед','Тяга','Турник'][i]}</span><b>${best?(i===3?'+':'')+fmt(num(best.w))+'<small> кг</small>':'—'}</b></button>`
+ }).join('')+'</div><small class="liftCaption">Последний раз · самый тяжёлый подход без фильтра повторов</small>'
+}
+let filterDay=-1;
+function historyPage(){
+ const logs=sorted(),filtered=logs.filter(l=>filterDay<0||l.i===filterDay);
+ const tabs=['Все','A','B','C','D','Вне зала'].map((name,i)=>`<button data-a="filterDay" data-v="${i-1}" aria-pressed="${filterDay===i-1}">${name}</button>`).join('');
+ return `<div class="narrow archive">${top('История',btn('export','Скачать копию','alt'))}
+ ${logs.length?`<div class="dayTabs" role="group" aria-label="Фильтр истории">${tabs}</div>`:''}
+ <div class="stack">${filtered.map((l,i)=>`<article class="box archiveCard">
+ <div class="archiveHead">${cover(l.i)}<div><small>${date(l.day)} ${phaseOf(l)?' · Неделя '+l.phase.week:''}</small><h2>${letter(l.i)} ${titleFor(l)}</h2></div>${btn('edit','Изменить','text',l.id)}</div>
+ <details ${i===0?'open':''}><summary>Упражнения · ${l.items.length} <span>Подходы · ${marked(l).length}</span></summary>
+ ${l.body?`<p>Вес тела · ${esc(l.body)} кг</p>`:''}
+ ${l.items.map(e=>`<div class="entry"><strong>${esc(e.name)}</strong><p>${e.sets.map(s=>esc(result(s,e))).join(' · ')}</p></div>`).join('')}
+ ${l.note?`<p class="note">${esc(l.note)}</p>`:''}
+ <div class="row"><small>${phaseOf(l)?phaseTitle(l.phase.week):''}</small>${btn('del','Удалить','text',l.id)}</div></details></article>`).join('')||(logs.length?'<div class="box stack"><p>Для этого дня пока нет записей.</p>'+btn('filterDay','Все тренировки','secondary',-1)+'</div>':emptyPage('Здесь будут завершённые тренировки, заметки и результаты каждого подхода.'))}</div></div>`
+}
+function sectionHead(i,label,title){
+ return `<div class="sectionHead">${cover(i)}<span>${label}</span><h2>${title}</h2></div>`
+}
+
 let swipe;
 main.addEventListener('touchstart',ev=>{
  swipe=ev.touches.length===1&&ev.target.closest('.hero')&&!ev.target.closest('button')?ev.touches[0]:null
@@ -793,7 +831,7 @@ function field(i,j,k,value,ph,label){
 return `<input inputmode="${k==='w'?'decimal':'numeric'}" autocomplete="off" maxlength="7" aria-label="${label}, подход ${j+1}" data-field="${i},${j},${k}" placeholder="${esc(ph)}" value="${esc(value)}">`}
 function active(){
 const d=db.draft;
-return `<div class="narrow">${top(d.edit?'Правка записи':(d.i<4?letter(d.i)+' · ':'')+titleFor(d),btn('cancel',d.edit?'Отмена':'Сбросить','text'))}
+return `<div class="narrow session">${top(d.edit?'Правка записи':(d.i<4?letter(d.i)+' · ':'')+titleFor(d),btn('cancel',d.edit?'Отмена':'Сбросить','text'))}
 <div class="stack">${phaseOf(d)?weekBar(d.phase):''}<div class="box stack">
 <div class="row split"><label>Дата<input id="day" type="date" max="${today()}" value="${esc(d.day)}"></label><label>Вес тела, кг<input id="body" inputmode="decimal" maxlength="6" placeholder="По желанию" value="${esc(d.body)}"></label></div>
 <p class="tight">${d.i===4?'Выбери любые активности. Для бега укажи километры и минуты.':'Серые цифры — подсказки. Впиши вес и повторы, затем нажми ✓. «Запас» — сколько повторов ещё мог бы сделать. Можно пропустить.'}</p>
@@ -801,7 +839,7 @@ return `<div class="narrow">${top(d.edit?'Правка записи':(d.i<4?lett
 ${d.items.map((e,i)=>{
 const a=mainIndex(d.i,i)>=0?advice(e,d.i,d):null;
 const time=e.unit==='мин', cardio=time||e.unit==='км', prev=past(e,d)[0];
-return `<section class="box ex"><div class="row"><h3>${forms.has(canonical(e.name))?btn('demo','<span>'+esc(e.name)+'<small>'+ic('frame')+'Техника</small></span>','demo',i):esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div>
+return `<section class="box ex"><div class="exTitle"><span>${String(i+1).padStart(2,"0")}</span><div class="row"><h3>${forms.has(canonical(e.name))?btn('demo','<span>'+esc(e.name)+'<small>'+ic('frame')+'Техника</small></span>','demo',i):esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div></div>
 <div class="muted">${esc(noteFor(e,a))}</div>
 ${suggestion(a,i)}
 ${prev?`<div class="tight">Было · ${prev.sets.map(s=>esc(result(s,e))).join(' · ')}</div>`:''}
@@ -848,7 +886,7 @@ const d=db.draft;
 d.items=d.items.map(e=>({...e,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
 const review=d.i<4&&!d.edit;delete d.edit;
 db.logs=db.logs.filter(l=>l.id!==d.id).concat(d);
-db.draft=db.other.shift()||null;db.until=0;save();pick=next();tab=review&&lastGym()?.id===d.id?3:2;dialog.close();render(true);toast('В истории · дальше тренировка '+letter(pick))
+db.draft=db.other.shift()||null;db.until=0;save();pick=next();filterDay=-1;tab=review&&lastGym()?.id===d.id?3:2;dialog.close();render(true);toast('В истории · дальше тренировка '+letter(pick))
 }
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const restName=()=>db.rest?'Отдых '+clock(db.rest):'Без таймера';
@@ -864,12 +902,6 @@ if(!el.hidden)el.innerHTML=`<div class="row"><strong>${t>0?'Отдых '+clock(t
 }
 setInterval(tick,1000);
 function rest(){modal('Таймер отдыха',`<p>Запускается после галочки в зале. Отсчёт виден в приложении, без фоновых уведомлений.</p>${[0,60,90,120,180,240,300].map(n=>btn('setrest',n?clock(n):'Отключить',db.rest===n?'primary':'secondary',n)).join('')}`)}
-function historyPage(){
-return `<div class="narrow">${top('История',btn('export','Скачать копию','alt'))}<div class="stack">${sorted().map(l=>`<article class="box stack"><div class="row"><div><small>${date(l.day)} ${phaseOf(l)?' · '+phaseTitle(l.phase.week):''} ${l.body?' · '+esc(l.body)+' кг':''}</small><h2>${letter(l.i)} ${titleFor(l)}</h2></div>${btn('edit','Изменить','text',l.id)}</div>
-${l.items.map(e=>`<div class="entry"><strong>${esc(e.name)}</strong><p>${e.sets.map(s=>esc(result(s,e))).join(' · ')}</p></div>`).join('')}
-${l.note?`<p class="note">${esc(l.note)}</p>`:''}
-<div class="row"><small>Отмечено · ${marked(l).length}</small>${btn('del','Удалить','text',l.id)}</div></article>`).join('')||emptyPage('Здесь будут завершённые тренировки, заметки и результаты каждого подхода.')}</div></div>`
-}
 const emptyPage=t=>`<div class="box stack"><h2>Пока нет записей</h2><p>${t}</p>${btn('tab','К тренировке','primary',0)}</div>`;
 function chart(values){
 if(values.length<2)return '<p class="tight">График появится после двух записей с такими условиями.</p>';
@@ -890,7 +922,7 @@ const best=l.sets.filter(s=>cardio||num(s.r)>=minReps).sort((a,b)=>num(b.w)-num(
 return best?{day:l.day,val:num(e.unit==='мин'?best.r:best.w),best}:null}).filter(Boolean);
 const unit=body?'кг':e.unit;
 const series=records.slice(0,8).reverse();graphData={series,unit};
-return `<div class="narrow">${top('Прогресс',btn('report','Отчёт за месяц','alt'))}<div class="stack"><div class="box stack">
+return `<div class="narrow">${top('Прогресс',btn('report','Отчёт за месяц','alt'))}${liftDeck()}<div class="stack"><div class="box stack">
 <label>Что сравнить<select id="choose">${choices.map(t=>`<option ${chosen===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
 ${cardio||body?'':`<label>Максимальный вес при заданном числе повторов<select id="reps">${[1,2,3,4,5,6,8,10,12,15].map(n=>`<option value="${n}" ${minReps===n?'selected':''}>${n===1?'Любое число':'От '+n}</option>`).join('')}</select></label>`}
 ${records.length?`<div class="row"><div><small>Последний раз</small><div class="stat">${fmt(records[0].val)} ${esc(unit)}</div></div><div><small>${body?'Первая запись':'Лучший результат'}</small><h2>${fmt(body?records.at(-1).val:Math.max(...records.map(l=>l.val)))} ${esc(unit)}</h2></div></div>
@@ -901,7 +933,7 @@ ${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${bo
 }
 
 function options(){
-modal('Настройки',`${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
+modal('Настройки',`<small>Flashdragon · Версия 8</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
 ${btn('guide','Программа и прибавка веса','secondary')}
 ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное сохранение','secondary')}<p>Нажми «Облачное сохранение», чтобы подключить GitHub. Независимую копию можно сохранить в «Файлы».</p>
 ${btn('report','Отчёт за месяц','primary')}
@@ -1119,14 +1151,15 @@ function coachPage(){
  shownDay=today();
  const data=coachData();
  const title=top('Тренер','<span class="localCoach">'+ic('coach')+' На устройстве</span>');
- if(!data)return '<div class="narrow">'+title+'<div class="box stack"><h2>Первый разбор</h2><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div>';
+ if(!data)return '<div class="narrow">'+title+sectionHead(2,'Дневник тренировок','Первый разбор')+'<div class="box stack"><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div>';
  const {latest,phase,notes,repeated,streak,order,session,lifts,groups,recent,previous}=data;
  const max=Math.max(1,...groups.flatMap(g=>[g.count,g.prior]));
  const rows=list=>list.map(r=>`<div class="coachLift"><div><strong>${esc(r.name)}</strong><b>${r.score}</b></div><small>${r.pr?'<em>Рекорд веса</em> ':''}${esc(r.info)}</small></div>`).join('');
  return `<div class="narrow coach">${title}<div class="stack">
+ ${sectionHead(latest.i,'Разбор · '+date(latest.day),titleFor(latest))}
  ${btn('talk',ic('coach')+' Спроси тренера '+ic('arrow'),'primary talkBtn')}
- <article class="box stack coachHero"><div class="coachStamp">${letter(latest.i)} &nbsp; / &nbsp; ${date(latest.day)}${phase?' · Неделя '+phase.week:''}</div>
- <h2>${repeated?'Проверь восстановление':titleFor(latest)}</h2>
+ <article class="box stack coachHero"><div class="coachStamp">День ${letter(latest.i)}${phase?' · '+phaseTitle(phase.week):''}</div>
+ <h2>${repeated?'Проверь восстановление':'Итоги тренировки'}</h2>
  <div class="coachNums"><div><b>${marked(latest).length}</b><small>Подходы</small></div><div><b>${latest.items.length}</b><small>Упражнения</small></div><div><b>${session.filter(s=>s.pr).length}</b><small>Рекорды</small></div></div>
  ${notes.map(t=>'<p>'+esc(t)+'</p>').join('')}
  <div class="row"><small>${streak}<br>${order?'Дальше по циклу':'Порядок менялся. Далее'} · ${letter(next())}</small>${btn('weeks','План '+ic('next'),'secondary')}</div></article>
@@ -1208,7 +1241,9 @@ document.addEventListener('click',async ev=>{
 const b=ev.target.closest('button[data-a]');if(!b)return;
 const {a,v=''}=b.dataset,n=+v,d=db.draft;
 switch(a){
-case 'tab':tab=n;render(true);break;
+case 'lift':chosen=keyLifts[n].name;minReps=1;render();break;
+case 'filterDay':filterDay=n;render();break;
+case 'tab':if(n===2)filterDay=-1;tab=n;render(true);break;
 case 'options':options();break;
 case 'cloud':cloudDialog();break;
 case 'setup':setupForm();break;
