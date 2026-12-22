@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const $=q=>document.querySelector(q), main=$('main'), dialog=$('dialog');
-const icons={
+const icons={coach:'M2 12h5l3-9 4 18 3-9h5',
 frame:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5M16 8a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0',
 arrow:'M3 12h17M13 5l7 7-7 7',
 home:'M3 10 12 3l9 7v11h-6v-8H9v8H3z',
@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-5');
+  const c=await caches.open('flashdragon-pwa-6');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -556,8 +556,8 @@ function toast(t){clearTimeout(timeout);$('#toast').textContent=t;$('#toast').hi
 function modal(t,body){dialog.innerHTML=`<div class="row"><h2>${t}</h2><button class="circle" aria-label="Закрыть" data-a="close">${ic('close')}</button></div><div class="stack">${body}</div>`;if(!dialog.open)dialog.showModal()}
 function top(t,b=''){return `<div class="row top"><div><div class="date">${date(undefined,true)}</div><h1>${t}</h1></div>${b}</div>`}
 function render(up=false){
-$('nav').innerHTML=['Тренировка','Прогресс','История'].map((t,i)=>btn('tab',ic(['home','stats','history'][i])+t,tab===i?'on':'',i)).join('');
-main.innerHTML=tab===0?(db.draft?active():home()):tab===1?progress():historyPage();
+$('nav').innerHTML=['Тренировка','Прогресс','История','Тренер'].map((t,i)=>btn('tab',ic(['home','stats','history','coach'][i])+t,tab===i?'on':'',i)).join('');
+main.innerHTML=tab===0?(db.draft?active():home()):tab===1?progress():tab===3?coachPage():historyPage();
 if(tab===0&&db.other.length){
   const button=document.createElement('button');button.className='secondary drafts';button.dataset.a='drafts';
   button.textContent='Другие черновики · '+db.other.length;main.prepend(button)
@@ -817,9 +817,9 @@ modal('Сохранить запись?',`<p>${date(d.day)} · ${counter()}</p><
 function confirmLog(){
 const d=db.draft;
 d.items=d.items.map(e=>({...e,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
-delete d.edit;
+const review=d.i<4&&!d.edit;delete d.edit;
 db.logs=db.logs.filter(l=>l.id!==d.id).concat(d);
-db.draft=db.other.shift()||null;db.until=0;save();pick=next();tab=2;dialog.close();render(true);toast('В истории · дальше тренировка '+letter(pick))
+db.draft=db.other.shift()||null;db.until=0;save();pick=next();tab=review&&lastGym()?.id===d.id?3:2;dialog.close();render(true);toast('В истории · дальше тренировка '+letter(pick))
 }
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const restName=()=>db.rest?'Отдых '+clock(db.rest):'Без таймера';
@@ -875,6 +875,258 @@ ${btn('export','Сохранить копию JSON','secondary')}
 ${btn('import','Добавить из копии JSON','secondary')}
 <details><summary>Фотографии упражнений и обложки</summary><div class="stack credits"><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener noreferrer">Техника · Free Exercise DB ↗</a><small>Обложки · Unsplash</small><a href="https://unsplash.com/photos/man-is-working-out-at-the-gym-O3UrNIU1FVQ" target="_blank" rel="noopener noreferrer">A · Jakub Klucký ↗</a><a href="https://unsplash.com/photos/man-taking-exercise-BNrqnvtzXio" target="_blank" rel="noopener noreferrer">B · Alora Griffiths ↗</a><a href="https://unsplash.com/photos/a-man-doing-a-bench-press-with-a-barbell-AcJBqClio3g" target="_blank" rel="noopener noreferrer">C · Lisa Marie Theck ↗</a><a href="https://unsplash.com/photos/shirtless-man-lifting-barbell-in-gym-9dzWZQWZMdE" target="_blank" rel="noopener noreferrer">D · Anastase Maragos ↗</a><a href="https://unsplash.com/photos/a-black-and-white-photo-of-a-man-running-yZHFHFakO8I" target="_blank" rel="noopener noreferrer">Бег · Ben Moreland ↗</a></div></details><h3>Перенос дневника</h3><p>Сохрани JSON из прежнего приложения в «Файлы» → «На iPhone». Нажми «Добавить из копии JSON» и выбери этот файл.</p>`)
 }
+const coachGroups=[
+ ['Спина', [...backExercises]],['Грудь',[bench.name,plans[2].ex[0].name,plans[0].ex[3].name,'Брусья с весом']],
+ ['Ноги',[squat.name,'Лёгкий присед','Разгибания ног в тренажёре','Сгибание ног сидя','Жим ногами','Подъёмы на носки стоя']],
+ ['Становая',[dead.name]],['Плечи',['Жим гантелей сидя','Махи гантелями в стороны','Разведения на заднюю дельту']],
+ ['Руки',['Сгибания с EZ-грифом','Молотки','Разгибания рук на блоке']]
+];
+function coachData(){
+ const now=today(),logs=sorted().filter(l=>l.i<4&&l.day<=now&&marked(l).length);
+ if(!logs.length)return null;
+ const latest=logs[0],phase=phaseOf(latest),current=period(),age=l=>days(now,l.day);
+ const groupOf=e=>coachGroups.findIndex(([,names])=>names.includes(canonical(e.name)));
+ const sets=e=>e.sets.filter(s=>s.ok);
+ const volume=from=>{
+   const counts=Array(coachGroups.length+1).fill(0);
+   const week=logs.filter(l=>age(l)>=from&&age(l)<from+7);
+   for(const l of week)for(const e of l.items){
+    const g=groupOf(e);
+    if(e.unit.includes('кг'))counts[g<0?coachGroups.length:g]+=sets(e).length
+   }
+   return {counts,n:week.length}
+ };
+ const recent=volume(0),previous=volume(7);
+ const groups=[...coachGroups.map(g=>g[0]),'Прочее'].map((name,i)=>({name,count:recent.counts[i],prior:previous.counts[i]})).filter(g=>g.count||g.prior);
+ const main=l=>l.items.find(e=>e.name===plans[l.i].ex[0].name&&e.unit==='кг'&&sets(e).length);
+ function check(l){
+   const e=main(l);
+   if(!e)return null;
+   const w=phaseOf(l)?.week, floor=w===13?4:easy(w)?3:2;
+   const list=sets(e),target=Number(e.r.split('–')[0]);
+   const low=list.filter(s=>s.z.trim()!==''&&num(s.z)<floor).length;
+   const short=list.filter(s=>num(s.r)<target).length;
+   return {low,short,floor,missing:list.filter(s=>!s.z.trim()).length,n:list.length,goal:e.n,name:e.name}
+ }
+ const c=check(latest),prior=logs.find(l=>l.day<latest.day),before=prior&&check(prior);
+ const flag=x=>x&&(x.low>=2||x.short>=2);
+ const repeated=age(latest)<=7&&flag(c)&&flag(before)&&days(latest.day,prior.day)<=7;
+ const notes=[];
+ if(age(latest)>14)notes.push('Больше двух недель без записей. Сверь дневник перед возвращением к плану.');
+ if(easy(phase?.week))notes.push('По плану нагрузка ниже. Сравнение с обычной неделей пропускаем.');
+ if(c){
+   if(c.low)notes.push(c.name+' · запас меньше '+c.floor+' в '+c.low+' из '+c.n+' подходов.');
+   if(c.short)notes.push('Меньше повторений, чем в плане — в '+c.short+' из '+c.n+' подходов.');
+   if(repeated)notes.push('Две силовые подряд дались тяжело по записям. Проверь самочувствие.'+(easy(current.week)?' Сейчас по плану сниженная нагрузка.':' Если усталость сохраняется, в разделе «План» можно начать разгрузку раньше.'));
+   else if(c.low||c.short)notes.push('Не спеши прибавлять. Сверь нагрузку с планом и самочувствием.');
+   if(c.n<c.goal)notes.push(c.name+' · отмечено '+c.n+' из '+c.goal+' подходов. По неполной записи трудно оценить динамику.');
+   if(c.missing)notes.push('Впиши запас повторений в каждом подходе следующей тренировки. Пропуски не считаются нулём.');
+   if(!c.low&&!c.short&&!c.missing&&c.n>=c.goal)notes.push(c.name+' · все подходы выполнены с нужным запасом.'+(age(latest)<=7?' Продолжай по плану.':''));
+ }else notes.push('Основное движение не отмечено. В разбор вошли только сохранённые подходы.');
+ const streak=[];
+ for(const l of logs.slice(0,4).reverse())streak.push(letter(l.i));
+ const order=streak.every((x,i)=>!i||x===letter(('ABCD'.indexOf(streak[i-1])+1)%4));
+ const best=e=>sets(e).sort((a,b)=>num(b.w)-num(a.w)||num(b.r)-num(a.r))[0];
+ const display=(s,e)=>(e.unit==='+ кг'?'+':'')+fmt(num(s.w))+' кг × '+num(s.r);
+ function trend(l,e){
+   const s=best(e),prev=logs.filter(x=>x.day<l.day&&x.i===l.i).flatMap(x=>x.items.filter(t=>canonical(t.name)===canonical(e.name)&&t.unit===e.unit&&sets(t).length).map(t=>({x,t})));
+   const row={name:e.name,score:display(s,e),day:l.day,info:'Первая запись',pr:false};
+   if(!prev.length)return row;
+   const earlier=prev.flatMap(({t})=>sets(t)).filter(t=>num(t.r)>=num(s.r));
+   row.pr=earlier.length>0&&earlier.every(t=>num(t.w)<num(s.w));
+   if(easy(phaseOf(l)?.week))return {...row,info:'Сниженная нагрузка по плану'};
+   const usable=prev.filter(({x})=>!easy(phaseOf(x)?.week)&&days(l.day,x.day)<=42);
+   const match=usable.find(({t})=>sets(t).some(t=>num(t.w)===num(s.w)));
+   if(match){
+    const reps=Math.max(...sets(match.t).filter(t=>num(t.w)===num(s.w)).map(t=>num(t.r)));
+    const delta=num(s.r)-reps;
+    row.info=(delta?(delta>0?'+':'')+delta+' повт.':'Столько же повторов')+' при том же весе · '+date(match.x.day);
+   }else{
+    const equal=usable.find(({t})=>sets(t).some(t=>num(t.r)===num(s.r)));
+    if(equal){
+     const weight=Math.max(...sets(equal.t).filter(t=>num(t.r)===num(s.r)).map(t=>num(t.w)));
+     const delta=+(num(s.w)-weight).toFixed(3);
+     row.info=(delta>0?'+':'')+fmt(delta)+' кг при тех же повторах · '+date(equal.x.day)
+    }else row.info='Нет сопоставимого подхода за 6 недель'
+   }
+   return row
+ }
+ const session=latest.items.filter(e=>e.unit.includes('кг')&&sets(e).length).map(e=>trend(latest,e));
+ const lifts=[];
+ for(const [i,e] of [[0,bench],[1,squat],[3,dead],[0,pull],[0,plans[0].ex[2]],[2,plans[2].ex[0]],[2,plans[2].ex[1]],[2,plans[2].ex[2]]]){
+   const l=logs.find(l=>l.i===i&&age(l)<30&&l.items.some(t=>canonical(t.name)===e.name&&t.unit===e.unit&&sets(t).length));
+   if(l)lifts.push(trend(l,l.items.find(t=>canonical(t.name)===e.name&&t.unit===e.unit&&sets(t).length)))
+ }
+ return {logs,latest,phase,current,notes,repeated,streak:streak.join(' → '),order,session,lifts,groups,recent,previous}
+}
+let conversation=[],lastTopic='',lastMode='';
+const queries={
+ weight:['сколько поставить','какой рабочий вес','сколько вешать','прибавлять ли вес','можно добавить','сколько жать сегодня','вес на следующую тренировку','почему нет прибавки'],
+ recovery:['я устал','как восстановление','когда разгрузка','нужен отдых','стоит отдохнуть','недовосстановление','усталость','слишком тяжело'],
+ volume:['сколько подходов','объем за неделю','сколько сетов','нагрузка на мышцы','сколько на спину'],
+ schedule:['что дальше','какая следующая тренировка','какой план сегодня','какая неделя','что делать завтра','сколько осталось до конца','что тренирую сегодня'],
+ records:['какие рекорды','лучший результат','лучший подход','сколько максимум делал','личный рекорд'],
+ review:['как прошла тренировка','разбор последней','что улучшить','как сегодня','дай совет'],
+ progress:['как дела','есть ли прогресс','как вырос','сравни результаты','почему упал','как идет','динамика за месяц','что с силовыми','застой','как изменился','стал сильнее']
+};
+// Nearest example classifier over Russian character n-grams, with explicit topic and safety checks.
+function features(text){
+ const f=new Set();
+ for(const word of text.split(' ').filter(x=>x.length>=3)){
+  const s=' '+word+' ';
+  for(let i=0;i<s.length-2;i++)f.add(s.slice(i,i+3));
+ }
+ return f
+}
+const examples=Object.entries(queries).flatMap(([k,a])=>a.map(t=>[k,features(t)]));
+function intent(text){
+ const f=features(text);let best=.34,mode='';
+ for(const [k,vec] of examples){
+  let hits=0;for(const t of vec)if(f.has(t))hits++;
+  const similarity=hits/Math.sqrt(f.size*vec.size);
+  if(similarity>best){best=similarity;mode=k}
+ }
+ return mode
+}
+const subjects=[
+ ['жим с паузой',/пауз/,2,0],['лёгкий присед',/легк\S* присед/,3,1],
+ ['жим гантелей сидя',/гантел\S* сидя/,1,1],['наклонный жим',/наклон|жим\S* гантел/,0,3],
+ ['жим',/жим|жать|жму|жал|пожал|скамь/,0,0],['присед',/присед|присел|присест|прис[яе]д/,1,0],
+ ['тяга сверху',/верхн\S* блок|вертикал/,2,1],['горизонтальная тяга',/горизонт|нижн\S* блок/,2,2],
+ ['гантель',/тяг\S* гантел|одной рук/,0,2],['становая',/станов|дедлифт|потянул|(?:^| )тяну|(?:^| )тяг/,3,0],
+ ['подтягивания',/подтяг|турник|подтян/,0,1],['брусья',/брусь/,2,3]
+];
+function reply(question){
+ const q=question.toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim();
+ const d=coachData();
+ if(!d)return 'Для разбора нужна хотя бы одна сохранённая силовая.';
+ if(/болит|болят|боль|боли|травм|головокруж|онем|прострел|тошнит|колет|забол|потемн|хруст/.test(q))return 'По дневнику нельзя оценить симптомы. Останови упражнение, обратись к врачу за оценкой. При острых или сильных симптомах обратись за срочной помощью.';
+ if(/максимум|одноповтор|1пм|на раз|проходк|отказ|стероид|фарм|тестостерон/.test(q))return 'Могу показать записанные рекорды. Максимальную попытку и тренировки до отказа я не назначаю.';
+ const group=[/спин/,/груд/,/ног|бедр/,/станов/,/плеч|дельт/,/бицепс|трицепс|руки/].findIndex(x=>x.test(q));
+ const found=subjects.find(s=>s[1].test(q));
+ if(/сколько (было |у меня |я )?(силов|заняти|тренир|ходил|сходил|походов)/.test(q)){
+  const n=/недел/.test(q)?7:30,logs=d.logs.filter(l=>days(today(),l.day)<n);
+  return 'Силовых за '+n+' дней — '+logs.length+'. По дням программы\n'+[0,1,2,3].map(i=>letter(i)+' · '+logs.filter(l=>l.i===i).length).join(' / ')
+ }
+ if([/жим|жму|жал/,/присед|присел/,/станов|дедлифт/,/подтяг/].filter(x=>x.test(q)).length>1){
+  return 'Для подробного разбора выбери одно движение. За 30 дней по основным упражнениям и спине\n'+(d.lifts.map(r=>r.name+' · '+r.score+' · '+date(r.day)+'\n'+r.info).join('\n\n')||'Пока нет записей.')
+ }
+ const follow=/^(а |и |почему|сколько|что насчет|как насчет|подробнее|сравни|можно |какой вес|прибав)/.test(q);
+ const sub=found||((follow||/рекорд|прогресс|рабочий вес/.test(q))&&group<0?subjects.find(s=>s[0]===lastTopic):null);
+ let mode=/разгруз|устал|отдых|тяжело|восстан/.test(q)?'recovery':/рекорд|лучши/.test(q)?'records':/объем|подход|сколько сет|за неделю/.test(q)?'volume':/прибав|добав|повыс|вешать|рабочий вес|какой вес|поставить|накину|скинуть вес|сколько жать/.test(q)?'weight':found&&/сколько|в прошлый раз|прогресс|динамик/.test(q)?'progress':intent(q);
+ if(!mode&&follow&&lastMode)mode=lastMode;
+ if(!mode&&(sub||group>=0))mode=sub||group===0?'progress':'volume';
+ if(!mode)return 'Не уверен, что понял. Умею сравнивать записи, считать подходы и объяснять план. Спроси, например, «Как идёт присед?» или «Сколько подходов на спину за неделю?»';
+ lastMode=mode;lastTopic=sub?.[0]||'';
+ const {current:p,latest:l,notes}=d;
+ const week=phaseTitle(p.week),i=sub?sub[2]:l.i,j=sub?sub[3]:0;
+ const exercise=exs(i,p)[j];
+ const history=past(exercise).filter(x=>x.i===i&&x.day<=today());
+ const fmtSet=s=>(exercise.unit==='+ кг'?'+':'')+fmt(num(s.w))+' кг × '+num(s.r)+(s.z.trim()?' (запас '+num(s.z)+')':'');
+ if(mode==='schedule'){
+  const plan=db.draft?.i??next();
+  const list=db.draft?.items||exs(plan,p);
+  return (db.draft?'Открыта тренировка':'Дальше по циклу')+' '+letter(plan)+' · '+plans[plan].title+'.\n'+(db.draft?phaseOf(db.draft)?phaseTitle(db.draft.phase.week):'':week)+'\n'+list.map(e=>e.name+' · '+target(e)).join('\n')
+ }
+ if(mode==='review')return date(l.day)+' · '+titleFor(l)+'\n'+notes.join('\n');
+ if(mode==='recovery'){
+  const nextLow=[4,8,13].find(n=>n>=p.week);
+  return week+'. '+(easy(p.week)?'Сейчас нагрузка снижена.':'Ближайшее снижение нагрузки — неделя '+nextLow+'.')+'\n'+date(l.day)+' · '+notes.join(' ')+'\nЗаписи не показывают качество сна и самочувствие. Если усталость не проходит, обсуди нагрузку с тренером.'
+ }
+ if(mode==='volume'){
+  const count=from=>history.filter(x=>days(today(),x.day)>=from&&days(today(),x.day)<from+7).reduce((a,x)=>a+x.sets.length,0);
+  const rows=sub?[{name:exercise.name,count:count(0),prior:count(7)}]:d.groups.filter(g=>group<0||g.name===coachGroups[group][0]);
+  return 'Подходы за 7 дней / за предыдущие 7\n'+(rows.map(g=>g.name+' · '+(d.recent.n?g.count:'—')+' / '+(d.previous.n?g.prior:'—')).join('\n')||'Подходы не отмечены.')+'\nСиловых за эти периоды — '+d.recent.n+' / '+d.previous.n+'. Сравнивай с учётом чередования A–D.'
+ }
+ if(mode==='weight'){
+  if(!sub&&group>=0)return 'Уточни упражнение. Веса считаю для жима, жима с паузой, приседа, лёгкого приседа и становой.';
+  if(db.draft)return 'Сейчас открыт черновик. Смотри его план в разделе «Тренировка». После сохранения пересчитаю ориентир.';
+  const a=advice(exercise,i);
+  if(!a)return 'Для этого упражнения автоматической рекомендации веса нет. Можешь спросить о динамике.';
+  if(d.repeated)return exercise.name+' · '+target(exercise)+'. Сейчас не предлагаю прибавку. '+notes.join(' ');
+  return exercise.name+' · '+week+' · '+target(exercise)+'\n'+a.title+(a.kg?' · '+fmt(a.kg)+' кг':'')+'. '+a.why+'\nОриентир на сегодня. Если неделя сменится, план обновится.'
+ }
+ if(!sub){
+  const list=d.lifts.filter(r=>group<0||coachGroups[group][1].includes(r.name));
+  if(mode==='records')return 'Для рекорда назови одно упражнение, например «Мой рекорд в жиме?»';
+  if(group>0)return 'Спроси про количество подходов за неделю или назови основное упражнение.';
+  return 'Последние результаты за 30 дней\n'+(list.map(r=>r.name+' · '+r.score+' · '+date(r.day)+'\n'+r.info).join('\n\n')||'По этому запросу нет записей.')+'\nСравнение с предыдущими 6 неделями.'
+ }
+ if(!history.length)return exercise.name+' · записанных подходов пока нет.';
+ if(mode==='records'){
+  const top=history.flatMap(x=>x.sets.map(s=>({s,day:x.day}))).sort((a,b)=>num(b.s.w)-num(a.s.w)||num(b.s.r)-num(a.s.r))[0];
+  return exercise.name+' · самый тяжёлый записанный подход за всё время\n'+date(top.day)+' · '+fmtSet(top.s)
+ }
+ const recent=history.filter(x=>days(today(),x.day)<30);
+ if(!recent.length)return exercise.name+' · нет записей за 30 дней. Последняя — '+date(history[0].day)+'.';
+ const trend=d.lifts.find(r=>r.name===exercise.name);
+ const summary=x=>{
+  const rows=x.sets.map(fmtSet);
+  return rows.length>1&&new Set(rows).size===1?rows.length+' подх. по '+rows[0]:rows.join(' / ')
+ };
+ return exercise.name+' · за 30 дней\n'+recent.slice(0,4).map(x=>date(x.day)+(easy(phaseOf(x)?.week)?' · легче':'')+'\n'+summary(x)).join('\n\n')+'\n\n'+(trend?'Самый тяжёлый подход в последний раз — '+trend.score+'. '+trend.info.replace(/\.$/,'')+'.':'Показано до четырёх последних тренировок.')+(recent.length===1?' Для сравнения за месяц нужна ещё одна тренировка.':'')
+}
+const prompts=['Как идёт жим?','Сколько на спину за неделю?','Когда разгрузка?','Что дальше?','Мой рекорд в приседе?'];
+function coachTalk(){
+ modal('Спроси тренера','<small>Офлайн · ответы по дневнику. Распознаю темы и считаю по правилам. Диалог хранится до перезагрузки.</small><div class="askList">'+prompts.map((t,i)=>btn('prompt',t,'secondary',i)).join('')+'</div><div class="messages" role="log"></div><form id="askCoach"><input id="question" aria-label="Вопрос тренеру" placeholder="Например, как идёт тяга?" maxlength="240" autocomplete="off">'+btn('ask',ic('arrow')+'<span>Спросить</span>','primary')+'</form>'+(coachData()?.logs.some(l=>days(today(),l.day)<30)?btn('brief','Сводка для ChatGPT','secondary'):'')+btn('clearChat','Очистить диалог','text'));
+ showTalk()
+}
+function showTalk(){
+ $('.messages').innerHTML=conversation.map(([q,a])=>'<b>'+esc(q)+'</b><p>'+esc(a)+'</p>').join('');
+ dialog.scrollTop=conversation.length?dialog.scrollHeight:0
+}
+function askCoach(q){
+ q=q.trim();if(!q)return;
+ conversation.push([q,reply(q)]);conversation=conversation.slice(-8);$('#question').value='';$('#question').blur();showTalk()
+}
+document.addEventListener('submit',ev=>{if(ev.target.id==='askCoach'){ev.preventDefault();askCoach($('#question').value)}});
+
+function coachPage(){
+ shownDay=today();
+ const data=coachData();
+ const title=top('Тренер','<span class="localCoach">'+ic('coach')+' На устройстве</span>');
+ if(!data)return '<div class="narrow">'+title+'<div class="box stack"><h2>Первый разбор</h2><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div>';
+ const {latest,phase,notes,repeated,streak,order,session,lifts,groups,recent,previous}=data;
+ const max=Math.max(1,...groups.flatMap(g=>[g.count,g.prior]));
+ const rows=list=>list.map(r=>`<div class="coachLift"><div><strong>${esc(r.name)}</strong><b>${r.score}</b></div><small>${r.pr?'<em>Рекорд веса</em> ':''}${esc(r.info)}</small></div>`).join('');
+ return `<div class="narrow coach">${title}<div class="stack">
+ ${btn('talk',ic('coach')+' Спроси тренера '+ic('arrow'),'primary talkBtn')}
+ <article class="box stack coachHero"><div class="coachStamp">${letter(latest.i)} &nbsp; / &nbsp; ${date(latest.day)}${phase?' · Неделя '+phase.week:''}</div>
+ <h2>${repeated?'Проверь восстановление':titleFor(latest)}</h2>
+ <div class="coachNums"><div><b>${marked(latest).length}</b><small>Подходы</small></div><div><b>${latest.items.length}</b><small>Упражнения</small></div><div><b>${session.filter(s=>s.pr).length}</b><small>Рекорды</small></div></div>
+ ${notes.map(t=>'<p>'+esc(t)+'</p>').join('')}
+ <div class="row"><small>${streak}<br>${order?'Дальше по циклу':'Порядок менялся. Далее'} · ${letter(next())}</small>${btn('weeks','План '+ic('next'),'secondary')}</div></article>
+ ${session.length?`<section class="box"><h2>Последняя силовая</h2>${rows(session)}<details><summary>Как сравниваем</summary><p>Берём самый тяжёлый подход, при равном весе — больше повторов. Ищем тот же вес или число повторов в том же дне A–D за 6 недель. Недели 4, 8 и 13 пропускаем. Рекорд — вес выше всех прошлых при таком же или большем числе повторов. Первая запись не считается рекордом. Для подтягиваний и брусьев учитываем только добавочный вес.</p></details></section>`:''}
+ <section class="box"><h2>Подходы за 7 дней</h2><p>Силовых за 7 дней — ${recent.n}. За предыдущие 7 — ${previous.n}.</p>
+ ${groups.length?'<div class="legend"><span>Сейчас</span><span>Неделей ранее</span></div>':'<p>За две недели нет записей с весами.</p>'}
+ ${groups.map(g=>`<div class="bars"><span>${g.name}</span><div><i style="width:${100*g.count/max}%"></i><i style="width:${100*g.prior/max}%"></i></div><b>${recent.n?g.count:'—'} / ${previous.n?g.prior:'—'}</b></div>`).join('')}
+ <small>Один подход учитываем один раз по основной группе. Становая отдельно. Прочерк — нет записей за неделю.</small></section>
+ <section class="box stack"><h2>Разбор за 30 дней</h2><p>Подготовь сводку для ChatGPT без заметок и веса тела. Перед отправкой можно изменить текст.</p>
+ ${lifts.length||recent.n||data.logs.some(l=>days(today(),l.day)<30)?btn('brief','Открыть сводку '+ic('arrow'),'primary'):''}
+ ${btn('report','Полный отчёт с заметками','secondary')}</section>
+ <small>Тренер работает по правилам на устройстве. Он не определяет причину усталости и не меняет план самостоятельно. Отчёты отправляешь только ты.</small></div></div>`
+}
+function coachBrief(){
+ const d=coachData();if(!d)return;
+ const recent=d.logs.filter(l=>days(today(),l.day)<30);
+ const lines=['Проанализируй мой тренировочный дневник на русском. Мои цели — сила в жиме, приседе и становой, развитие спины. Дай короткий вывод по каждой цели с датами и цифрами. Отдельно укажи, где данных мало. Сравнивай одинаковые варианты упражнений, учитывай запас, смену объёма и пропуски. Не считай плановое облегчение спадом. Не придумывай причины и максимумы. В конце назови один приоритет на ближайший цикл A–D и один уточняющий вопрос.',
+ 'Цикл A–D через день. Схема меняется каждые 7 дней. На неделях 4, 8 нагрузка легче, 13 — разгрузка. Пропущенный запас неизвестен. Вес гантели указан за одну руку.',
+ 'Flashdragon · '+offset(today(),-29)+' — '+today(),'Силовых — '+recent.length+' · сейчас '+phaseTitle(d.current.week),
+ 'Подходы за 7 дней / предыдущие 7 (прочерк — нет тренировок):',...d.groups.map(g=>g.name+' — '+(d.recent.n?g.count:'—')+' / '+(d.previous.n?g.prior:'—')),
+ 'Последние результаты за 30 дней. Сравнение с предыдущими 6 неделями, рекорды по всей истории.',
+ ...d.lifts.map(r=>r.day+' · '+r.name+' — '+r.score+' · '+r.info+(r.pr?' · рекорд веса':'')),
+ 'Подходы по программе · кг × повторы (запас), «+» — добавочный вес.'];
+ for(const l of recent.reverse()){
+  lines.push(l.day+' · '+letter(l.i)+(phaseOf(l)?' · '+phaseTitle(l.phase.week):''));
+  for(const e of l.items){
+   const fixed=plans[l.i].ex.find(t=>t.name===canonical(e.name)&&t.unit===e.unit);
+   const goal=/^[0-9–/]+$/.test(e.r)?' [план '+e.n+'×'+e.r+']':'';
+   if(fixed)lines.push(fixed.name+goal+' — '+e.sets.filter(s=>s.ok).map(s=>(fixed.unit==='+ кг'?'+':'')+fmt(num(s.w))+'×'+num(s.r)+(s.z.trim()?' ('+num(s.z)+')':'')).join(', '));
+  }
+ }
+ modal('Сводка для ChatGPT',`<p>Проверь даты и результаты. Скопируй текст и вставь его в нужный чат. Вес тела, заметки и названия своих упражнений исключены.</p><textarea id="report" aria-label="Текст сводки" style="min-height:32vh">${esc(lines.join('\n'))}</textarea>${btn('copy','Скопировать','primary')}${navigator.share?btn('share','Поделиться…','secondary'):''}${btn('txt','Скачать TXT','secondary')}<small id="msg" role="status"></small>`);dialog.scrollTop=0
+}
+
 function report(range='30'){
 const months=[...new Set([today().slice(0,7),...sorted().map(l=>l.day.slice(0,7))])];
 const from=range==='30'?new Date(Date.parse(today())-29*86400000).toISOString().slice(0,10):range+'-01';
@@ -987,14 +1239,20 @@ case 'remove':db.logs=db.logs.filter(l=>l.id!==n);pick=next();save();dialog.clos
 case 'export':download('Flashdragon-'+today()+'.json',JSON.stringify({...db,version:1}),'application/json');break;
 case 'import':await importFD();break;
 case 'restore':mergeCopy();break;
+case 'talk':coachTalk();break;
+case 'prompt':askCoach(prompts[n]);break;
+case 'ask':ev.preventDefault();askCoach($('#question').value);break;
+case 'clearChat':conversation=[];lastTopic='';lastMode='';showTalk();break;
+case 'brief':coachBrief();break;
 case 'report':report();break;
-case 'txt':download('Flashdragon-'+$('#period').value+'-'+today()+'.txt','\uFEFF'+$('#report').value);break;
+case 'txt':download('Flashdragon-'+($('#period')?.value||'coach')+'-'+today()+'.txt','\uFEFF'+$('#report').value);break;
 case 'share':
 if(navigator.share){try{await navigator.share({text:$('#report').value,title:'Flashdragon · Отчёт'})}catch(err){if(err.name!=='AbortError')$('#msg').textContent='Скачай файл или скопируй текст ниже.'}break}
 case 'copy':try{await native('copy',{text:$('#report').value});$('#msg').textContent='Текст скопирован'}catch{$('#report').select();$('#msg').textContent='Выбери «Скопировать» для выделенного текста.'}break;
 }
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!db.draft&&tab===0&&shownDay!==today()&&!dialog.open)render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab===3&&!dialog.open&&shownDay!==today())render()});
 render();
 cacheFD();startCloud();
 
