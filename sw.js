@@ -1,5 +1,5 @@
-const shell='flashdragon-pwa-2';
-const items=['./index.html','./style.css?v=2','./main.js?v=2','./icon.png','./app.webmanifest','./oswald.ttf','./0.jpg','./1.jpg','./2.jpg','./3.jpg','./4.jpg'];
+const shell='flashdragon-pwa-3';
+const items=['./index.html','./style.css?v=2','./main.js?v=3','./icon.png?v=3','./apple-touch-icon.png','./fd-mask.png','./app.webmanifest?v=3','./oswald.ttf','./0.jpg','./1.jpg','./2.jpg','./3.jpg','./4.jpg'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(shell);
  await c.addAll(items.map(path=>new Request(path,{cache:'reload'})));
