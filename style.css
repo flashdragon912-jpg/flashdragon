@@ -339,3 +339,75 @@ dialog:has(.lesson)>.stack{margin-top:10px;gap:14px}
 dialog:has(#askCoach){width:min(450px,96%);padding:14px}
 #askCoach button span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #askCoach svg{width:24px}
+
+.navLine{display:none}
+@media(max-width:820px){
+nav:has(.navLine) button.on:after{display:none}
+.navLine{display:block;width:25%;position:absolute;left:0;top:-1px;height:2px;pointer-events:none}
+.navLine:after{content:'';display:block;width:34%;margin:auto;background:var(--red);height:100%;box-shadow:0 0 12px #ff403980}
+}
+.fdActivity{border-top:1px solid #383838;margin-top:24px;padding-top:12px}
+.fdActivity h2{font:550 1.48rem var(--display);text-transform:uppercase}
+.rangeTabs,.fdSplit,.figures{display:flex;gap:8px}
+.rangeTabs{padding:3px;background:#171717;border-radius:6px;gap:2px;margin-top:6px}
+.rangeTabs button{flex:1;color:#bbb;font-size:.86rem;min-height:40px;border-radius:4px}
+.rangeTabs [aria-pressed=true]{color:white;background:#343434}
+.figures{padding:16px 0}
+.figures div{flex:1;font-size:.86rem;color:#c0c0c0;display:flex;align-items:center;gap:9px}
+.figures b{font:500 2rem var(--display);color:white}
+.fdSplit>div{flex:1;font:500 1rem var(--display);color:#aaa}
+.fdSplit span{display:flex;justify-content:space-between}
+.fdSplit b{font-weight:500;color:white}
+.fdSplit i,.fdSplit em{display:block;height:4px;background:#343434;margin-top:6px}
+.fdSplit em{background:var(--red);transform-origin:left}
+#timer{background:#161616;padding:5px 8px;box-shadow:0 12px 40px #000b;border-color:#404040}
+.fdTimer{display:flex;gap:6px;align-items:center}
+.fdTimer>svg{width:37px;height:37px;fill:none;stroke-width:3;stroke-linecap:round;flex:none}
+.fdTimer circle{transform:rotate(-90deg);transform-origin:center}
+.fdTimer strong{font:500 1.09rem var(--display);margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fdTimer.ready strong{color:#ff6965}
+#timer .fdTimer button{min-width:42px;padding:0 6px;color:#fff;font-size:.9rem}
+#timer .fdTimer button:first-of-type{background:#333;border-radius:5px;padding:0 10px}
+.fdGraph .plot{touch-action:pan-y pinch-zoom;width:100%;height:auto;display:block;cursor:crosshair;outline-offset:3px;margin-top:10px}
+.fdGraph .row:last-child{flex-wrap:nowrap;text-align:center}
+.fdGraph .row:last-child button{flex:none}
+.fdGraph .row{flex-wrap:wrap;gap:5px}
+.fdGraph b{font:500 1.06rem var(--display)}
+.fdGraph button{width:44px;font-size:1.28rem}
+.fdGraph button:disabled{opacity:.3}
+.fdGraph small{font-size:.77rem}
+.hero .eyebrow:after{content:'';margin-left:auto;height:3px;width:62px;background:linear-gradient(to right,#fff 0 22%,#ffffff45 22%);box-shadow:0 1px 5px #0008}
+.hero.shot1 .eyebrow:after{background:linear-gradient(to right,#ffffff45 25%,#fff 25% 48%,#ffffff45 48%)}
+.hero.shot2 .eyebrow:after{background:linear-gradient(to right,#ffffff45 50%,#fff 50% 73%,#ffffff45 73%)}
+.hero.shot3 .eyebrow:after{background:linear-gradient(to right,#ffffff45 76%,#fff 76%)}
+.hero.shot4 .eyebrow:after{display:none}
+@media(prefers-reduced-motion:no-preference){
+@keyframes panIn{from{opacity:.5;scale:1.065}to{opacity:1;scale:1}}
+@keyframes slidePick{from{transform:translateX(var(--shift,0%))}}
+@keyframes drawLine{from{stroke-dashoffset:1}}
+@keyframes growBar{from{transform:scaleX(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}}
+@keyframes timerIn{from{opacity:0;transform:translate(-50%,10px)}}
+@keyframes colorIn{from{opacity:0}}
+@keyframes pulseCheck{from{stroke-dashoffset:29}}
+.hero img{animation:panIn .88s cubic-bezier(.16,.76,.32,1) both}
+.hero .primary:active svg{transform:translateX(5px)}
+.hero .eyebrow:after{animation:growBar .36s ease-out;transform-origin:left}
+.cycle button.on:after{animation:slidePick .3s cubic-bezier(.18,.7,.21,1)}
+.navLine{transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+nav button.on svg{animation:rise .23s ease-out}
+button:active{scale:.972}
+button{transition:background-color .2s,color .2s,scale .15s,opacity .2s}
+.done .check path{stroke-dasharray:29;animation:pulseCheck .31s ease-out}
+.track i{transition:width .38s cubic-bezier(.2,.8,.2,1)}
+.newSet,.figures,.messages p:last-child,dialog[open]{animation:fadeUp .24s ease-out}
+dialog[open]::backdrop{animation:colorIn .22s}
+#timer:not([hidden]),#toast:not([hidden]){animation:timerIn .24s ease-out}
+.fdTimer circle{transition:stroke-dashoffset .96s linear}
+.fdGraph .cursor{transition:transform .13s ease-out}
+.pathLine{stroke-dasharray:1;animation:drawLine .69s ease-out}
+.fdGraph .area,.fdGraph .plot text,.fdGraph .plot circle{animation:colorIn .38s ease-out .24s both}
+.bars i,.ticks .now{transform-origin:left;animation:growBar .46s ease-out}
+.fdSplit em{transition:transform .38s cubic-bezier(.18,.8,.22,1)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

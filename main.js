@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-6');
+  const c=await caches.open('flashdragon-pwa-7');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -555,9 +555,33 @@ $('#options').innerHTML=ic('options');
 function toast(t){clearTimeout(timeout);$('#toast').textContent=t;$('#toast').hidden=false;timeout=setTimeout(()=>$('#toast').hidden=true,3200)}
 function modal(t,body){dialog.innerHTML=`<div class="row"><h2>${t}</h2><button class="circle" aria-label="Закрыть" data-a="close">${ic('close')}</button></div><div class="stack">${body}</div>`;if(!dialog.open)dialog.showModal()}
 function top(t,b=''){return `<div class="row top"><div><div class="date">${date(undefined,true)}</div><h1>${t}</h1></div>${b}</div>`}
+const ui=window.FlashUI;
+let priorView='',graphData=null,lastPick=0,restSpan=0;
 function render(up=false){
-$('nav').innerHTML=['Тренировка','Прогресс','История','Тренер'].map((t,i)=>btn('tab',ic(['home','stats','history','coach'][i])+t,tab===i?'on':'',i)).join('');
+const view=tab===0?(db.draft?'draft':'home'):String(tab);
+const changed=view!==priorView,shift=view==='home'&&!changed&&pick!==lastPick;
+const direction=pick===0&&lastPick===3?1:pick===3&&lastPick===0?-1:Math.sign(pick-lastPick);
+if(ui){
+  for(const node of main.querySelectorAll('[data-react]'))ui.release(node);
+  ui.nav($('nav'),tab,[icons.home,icons.stats,icons.history,icons.coach]);
+}else $('nav').innerHTML=['Тренировка','Прогресс','История','Тренер'].map((t,i)=>btn('tab',ic(['home','stats','history','coach'][i])+t,tab===i?'on':'',i)).join('');
 main.innerHTML=tab===0?(db.draft?active():home()):tab===1?progress():tab===3?coachPage():historyPage();
+if(ui&&$('.summary')){
+ const slot=document.createElement('div');slot.dataset.react='';$('.summary').replaceWith(slot);
+ ui.activity(slot,db.logs.filter(l=>l.i<4).map(l=>({i:l.i,age:days(shownDay,l.day),count:marked(l).length})))
+}
+if(ui&&$('#graph')&&graphData)ui.graph($('#graph'),graphData.series,graphData.unit,fmt,date);
+if((changed||shift)&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&main.animate){
+ const appear=(el,x,y,delay=0)=>el?.animate([{opacity:.25,transform:'translate('+x+'px,'+y+'px)'},{opacity:1,transform:'none'}],{duration:270,easing:'cubic-bezier(.18,.72,.24,1)',delay,fill:'backwards'});
+ if(changed)appear(main,0,9);
+ if(view==='home'){
+ if(shift)appear($('.caption'),direction*25,0);
+ main.querySelectorAll('.planRow').forEach((el,j)=>appear(el,0,9,j*32));
+ const bar=$('.cycle .on');
+ if(shift&&bar&&lastPick!==4)bar.style.setProperty('--shift',((lastPick-pick)*100)+'%');
+ }
+}
+priorView=view;lastPick=pick;
 if(tab===0&&db.other.length){
   const button=document.createElement('button');button.className='secondary drafts';button.dataset.a='drafts';
   button.textContent='Другие черновики · '+db.other.length;main.prepend(button)
@@ -801,8 +825,13 @@ const valid=(s,e)=>(e.unit==='мин'||(String(s.w).trim()!==''&&num(s.w)>=0&&nu
 function mark(b,i,j){
 const d=db.draft,e=d.items[i],s=e.sets[j];
 if(!s.ok&&!valid(s,e))return toast('Введи '+(e.unit==='мин'?'минуты':e.unit==='км'?'км и минуты':'кг и повторы. Без веса укажи 0 кг')+'.');
-s.ok=!s.ok;b.parentNode.classList.toggle('done',s.ok);b.setAttribute('aria-pressed',s.ok);
-if(!d.edit&&d.i<4){db.until=s.ok&&db.rest?Date.now()+1000*db.rest:0;tick()}
+s.ok=!s.ok;
+if(s.ok&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+ b.animate?.([{transform:'scale(.83)'},{transform:'scale(1.09)'},{transform:'none'}],{duration:275,easing:'ease-out'});
+ $('#counter').animate?.([{opacity:.4},{opacity:1}],220)
+}
+b.parentNode.classList.toggle('done',s.ok);b.setAttribute('aria-pressed',s.ok);
+if(!d.edit&&d.i<4){restSpan=db.rest;db.until=s.ok&&db.rest?Date.now()+1000*db.rest:0;tick()}
 $('#counter').textContent=counter();$('.track i').style.width=donePct(d)+'%';save()
 }
 function finish(){
@@ -826,6 +855,11 @@ const restName=()=>db.rest?'Отдых '+clock(db.rest):'Без таймера';
 function tick(){
 const el=$('#timer'),t=Math.ceil((db.until-Date.now())/1000);
 el.hidden=!db.until||t< -15;
+if(ui){
+ if(el.hidden){ui.release(el);restSpan=0}
+ else{restSpan=Math.max(1,restSpan||db.rest,t);ui.timer(el,t,restSpan,t>0?'Отдых '+clock(t):'Время вышло')}
+ return
+}
 if(!el.hidden)el.innerHTML=`<div class="row"><strong>${t>0?'Отдых '+clock(t):'Время вышло'}</strong>${btn('longer','+30 с')}${btn('stop','Закрыть')}</div>`
 }
 setInterval(tick,1000);
@@ -855,12 +889,12 @@ const records=body?sorted().filter(l=>l.body).map(l=>({day:l.day,val:num(l.body)
 const best=l.sets.filter(s=>cardio||num(s.r)>=minReps).sort((a,b)=>num(b.w)-num(a.w)||num(b.r)-num(a.r))[0];
 return best?{day:l.day,val:num(e.unit==='мин'?best.r:best.w),best}:null}).filter(Boolean);
 const unit=body?'кг':e.unit;
-const series=records.slice(0,8).reverse();
+const series=records.slice(0,8).reverse();graphData={series,unit};
 return `<div class="narrow">${top('Прогресс',btn('report','Отчёт за месяц','alt'))}<div class="stack"><div class="box stack">
 <label>Что сравнить<select id="choose">${choices.map(t=>`<option ${chosen===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
 ${cardio||body?'':`<label>Максимальный вес при заданном числе повторов<select id="reps">${[1,2,3,4,5,6,8,10,12,15].map(n=>`<option value="${n}" ${minReps===n?'selected':''}>${n===1?'Любое число':'От '+n}</option>`).join('')}</select></label>`}
 ${records.length?`<div class="row"><div><small>Последний раз</small><div class="stat">${fmt(records[0].val)} ${esc(unit)}</div></div><div><small>${body?'Первая запись':'Лучший результат'}</small><h2>${fmt(body?records.at(-1).val:Math.max(...records.map(l=>l.val)))} ${esc(unit)}</h2></div></div>
-${chart(series.map(l=>l.val))}
+${ui&&series.length>=2?'<div data-react id="graph"></div>':chart(series.map(l=>l.val))}
 ${series.length>1?`<small>По тренировкам · ${date(series[0].day)} — ${date(series.at(-1).day)}</small>`:''}
 ${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${body?fmt(l.val)+' кг':esc(result(l.best,e))}</strong></div>`).join('')}`:'<p>Нет подходящих записей. Сохрани тренировку или измени выбор.</p>'}
 </div><div class="box stack"><h2>Спина за 8 дней</h2><div class="stat">${db.logs.filter(l=>(Date.parse(today())-Date.parse(l.day))<8*86400000).flatMap(l=>l.items.filter(e=>backExercises.has(canonical(e.name))).flatMap(e=>e.sets)).length} <span class="muted">подходов за период</span></div><p class="tight">Подтягивания, тяга гантели, верхний и горизонтальный блоки. Подход на обе руки считается один раз. Старые подходы с упором грудью тоже учтены.</p></div></div></div>`
@@ -1201,7 +1235,7 @@ case 'flip':showFrame(dialog.querySelector('.photoStage img').hidden?0:1);break;
 case 'ladder':db.weekLadder=!ladderOn();db.ladder=db.weekLadder;db.program=2;save();render();break;
 case 'start':start();break;
 case 'mark':mark(b,...v.split(',').map(Number));break;
-case 'more':d.items[n].sets.push(empty());save();render();break;
+case 'more':d.items[n].sets.push(empty());save();render();Array.from(main.querySelectorAll('.ex')[n]?.querySelectorAll('.set')||[]).at(-1)?.classList.add('newSet');break;
 case 'usekg':{
 const e=d?.items[n],a=e&&advice(e,d.i,d);
 if(!a?.kg||!b.textContent.includes(fmt(a.kg)+' кг')){render();toast('Подсказка обновилась. Проверь вес.');break}
@@ -1225,7 +1259,7 @@ const orig=plans.flatMap(p=>p.ex).find(e=>e.name===t);
 d.items.push(item(E(t,m,String(r),'gym',orig?.tip,'',orig?.unit)));save();dialog.close();render();[...document.querySelectorAll('.ex')].at(-1).scrollIntoView();break}
 case 'rest':rest();break;
 case 'setrest':db.rest=n;db.until=0;save();dialog.close();render();break;
-case 'longer':db.until=Math.max(Date.now(),db.until)+30000;save();tick();break;
+case 'longer':restSpan=Math.max(restSpan,Math.ceil((db.until-Date.now())/1000)+30,30);db.until=Math.max(Date.now(),db.until)+30000;save();tick();break;
 case 'stop':db.until=0;save();tick();break;
 case 'cancel':modal('Отменить изменения?',`<p>Несохранённые изменения пропадут. Завершённые тренировки останутся в истории.</p>${btn('discard','Отменить изменения','danger')}${btn('close','Продолжить тренировку','secondary')}`);break;
 case 'discard':db.draft=db.other.shift()||null;db.until=0;save();dialog.close();pick=next();render(true);break;
