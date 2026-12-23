@@ -250,7 +250,7 @@ body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 @media(max-width:370px){.brand{font-size:1.03rem}.brand svg{width:28px}.hero h2{font-size:3.1rem}.box{padding:13px}.set{gap:5px}.cycle small{font-size:.72rem}.cycle button{gap:4px}.heading h2{font-size:1.24rem}.top:has(.hello) h1{font-size:1rem}.top:has(.hello) .alt{font-size:.75rem}}
 @media(prefers-reduced-motion:no-preference){
 .hero img{animation:reveal .45s ease-out}
-.caption{animation:rise .35s ease-out}
+
 .done .check svg{animation:rise .2s ease-out}
 .track i,button,.primary svg,.planRow svg{transition:all .22s ease}
 @keyframes rise{from{transform:translateY(6px);opacity:.2}}
@@ -557,8 +557,25 @@ nav button.on svg{color:#ff5b50}
 }
 @media(prefers-reduced-motion:no-preference){
 .cycle .coverArt,.liftDeck .coverArt,.formThumb{transition:transform .42s ease}
-.cycle button.on .coverArt,.liftDeck button[aria-pressed=true] .coverArt{animation:posterPick .48s ease-out}
+.liftDeck button[aria-pressed=true] .coverArt{animation:posterPick .48s ease-out}
 .archiveCard details[open] .entry{animation:rise .22s ease-out}
 @keyframes posterPick{from{transform:scale(1.18)}}
 }
 @media(hover:hover){.cycle button:hover .coverArt,.planRow:hover .formThumb,.liftDeck button:hover .coverArt{transform:scale(1.1)}}
+
+/* Keep both lines and controls on a fixed baseline as the poster changes. */
+.editionHome .caption{overflow:visible}
+.editionHome .hero .caption h2{white-space:nowrap;line-height:1;height:2em}
+.editionHome .hero .caption .posterDay{min-height:27px}
+.editionHome .hero .caption p{line-height:1.28}
+.editionHome .hero.switching img{animation:none}
+.editionHome .hero.switching .previousShot{z-index:-4}
+.editionHome .caption .oldType{position:absolute;left:0;right:0;margin:0!important;pointer-events:none;user-select:none}
+.editionHome .cycle button:active{scale:1}
+.editionHome .cycle button.on .coverArt{transform:scale(1.06)}
+.editionHome .cycle button:before{background:linear-gradient(20deg,#080808 0%,#080808bb 35%,#0002)}
+.editionHome .cycle button.on:before{background:linear-gradient(20deg,#bc160aff,#800c06ae 40%,#0001)}
+@media(prefers-reduced-motion:no-preference){
+ .editionHome .cycle button{transition:border-color .2s,box-shadow .2s}
+ .editionHome .cycle button.on:after{animation:colorIn .22s}
+}

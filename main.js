@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-8');
+  const c=await caches.open('flashdragon-pwa-9');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -556,11 +556,11 @@ function toast(t){clearTimeout(timeout);$('#toast').textContent=t;$('#toast').hi
 function modal(t,body){dialog.innerHTML=`<div class="row"><h2>${t}</h2><button class="circle" aria-label="Закрыть" data-a="close">${ic('close')}</button></div><div class="stack">${body}</div>`;if(!dialog.open)dialog.showModal()}
 function top(t,b=''){return `<div class="row top"><div><div class="date">${date(undefined,true)}</div><h1>${t}</h1></div>${b}</div>`}
 const ui=window.FlashUI;
-let priorView='',graphData=null,lastPick=0,restSpan=0;
+let priorView='',graphData=null,restSpan=0;
 function render(up=false){
 const view=tab===0?(db.draft?'draft':'home'):String(tab);
-const changed=view!==priorView,shift=view==='home'&&!changed&&pick!==lastPick;
-const direction=pick===0&&lastPick===3?1:pick===3&&lastPick===0?-1:Math.sign(pick-lastPick);
+endTransition();
+const changed=view!==priorView;
 if(ui){
   for(const node of main.querySelectorAll('[data-react]'))ui.release(node);
   ui.nav($('nav'),tab,[icons.home,icons.stats,icons.history,icons.coach]);
@@ -571,17 +571,14 @@ if(ui&&$('.summary')){
  ui.activity(slot,db.logs.filter(l=>l.i<4).map(l=>({i:l.i,age:days(shownDay,l.day),count:marked(l).length})))
 }
 if(ui&&$('#graph')&&graphData)ui.graph($('#graph'),graphData.series,graphData.unit,fmt,date);
-if((changed||shift)&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&main.animate){
+if(changed&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&main.animate){
  const appear=(el,x,y,delay=0)=>el?.animate([{opacity:.25,transform:'translate('+x+'px,'+y+'px)'},{opacity:1,transform:'none'}],{duration:270,easing:'cubic-bezier(.18,.72,.24,1)',delay,fill:'backwards'});
- if(changed)appear(main,0,9);
+ if(view!=="home")appear(main,0,9);
  if(view==='home'){
- if(shift)appear($('.caption'),direction*25,0);
- main.querySelectorAll('.planRow').forEach((el,j)=>appear(el,0,9,j*32));
- const bar=$('.cycle .on');
- if(shift&&bar&&lastPick!==4)bar.style.setProperty('--shift',((lastPick-pick)*100)+'%');
+ main.querySelectorAll('.planRow').forEach((el,j)=>appear(el,0,0,j*32));
  }
 }
-priorView=view;lastPick=pick;
+priorView=view;
 if(tab===0&&db.other.length){
   const button=document.createElement('button');button.className='secondary drafts';button.dataset.a='drafts';
   button.textContent='Другие черновики · '+db.other.length;main.prepend(button)
@@ -670,6 +667,83 @@ function sectionHead(i,label,title){
  return `<div class="sectionHead">${cover(i)}<span>${label}</span><h2>${title}</h2></div>`
 }
 
+let endTransition=()=>{};
+function chooseDay(index,swipeDirection=0){
+ const hero=main.querySelector('.editionHome .hero');
+ const previous=pick;
+ if(!hero||previous===4||index===4||shownDay!==today()){
+  pick=index;render();return
+ }
+ if(index===previous)return;
+ const direction=swipeDirection||Math.sign(index-previous);
+ endTransition();
+ const frame=document.createElement('template');
+ pick=index;
+ frame.innerHTML=home();
+ const part=q=>frame.content.querySelector(q);
+ const nextHero=part('.hero'),photo=hero.querySelector('img'),incoming=part('.hero img');
+ const caption=hero.querySelector('.caption'),fresh=part('.caption');
+ const roster=part('.roster'),cycle=main.querySelector('.cycle');
+ const motion=!!hero.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ if(motion){
+  const style=getComputedStyle(photo);
+  for(const key of ['transform','filter','objectPosition','left','width'])photo.style[key]=style[key];
+  photo.classList.add('previousShot')
+ }
+ hero.className=nextHero.className+' switching';
+ hero.prepend(incoming);
+ const outgoing=[];
+ for(const selector of ['.posterDay','h2','p']){
+  const old=caption.querySelector(selector),next=fresh.querySelector(selector);
+  if(old.innerHTML===next.innerHTML)continue;
+  if(motion){
+   const ghost=old.cloneNode(true);
+   ghost.setAttribute('aria-hidden','true');
+   ghost.classList.add('oldType');
+   ghost.style.top=old.offsetTop+'px';
+   outgoing.push([ghost,next])
+  }
+  old.replaceWith(next)
+ }
+ for(const button of cycle.querySelectorAll('button')){
+  const on=+button.dataset.v===index;
+  button.classList.toggle('on',on);
+  button.setAttribute('aria-pressed',String(on))
+ }
+ main.querySelector('.roster').replaceWith(roster);
+ if(!motion){photo.remove();return}
+ const animations=[];
+ const move=(el,frames,duration,delay=0)=>{
+  const anim=el.animate(frames,{duration,delay,fill:'both',easing:'cubic-bezier(.22,.74,.18,1)'});
+  animations.push(anim);return anim
+ };
+ const clean=()=>{
+  for(const animation of animations)animation.cancel();
+  for(const [ghost] of outgoing)ghost.remove();
+  photo.remove();
+  endTransition=()=>{}
+ };
+ endTransition=clean;
+ const right=direction>0;
+ const closed=right?'polygon(100% 0,115% 0,115% 100%,115% 100%)':'polygon(-15% 0,0% 0,-15% 100%,-15% 100%)';
+ const open=right?'polygon(-15% 0,115% 0,115% 100%,0% 100%)':'polygon(-15% 0,115% 0,100% 100%,-15% 100%)';
+ for(const [ghost,next] of outgoing){
+  caption.append(ghost);
+  const title=next.tagName==='H2';
+  const oldMask=right?'polygon(-15% 0,100% 0,115% 100%,-15% 100%)':'polygon(0% 0,115% 0,115% 100%,-15% 100%)';
+  const hideMask=right?'polygon(-15% 0,-15% 0,0% 100%,-15% 100%)':'polygon(115% 0,115% 0,115% 100%,100% 100%)';
+  move(ghost,title?[{clipPath:oldMask},{clipPath:hideMask}]:[{opacity:1},{opacity:0}],title?285:90,title?22:0);
+  move(next,title?[{clipPath:closed},{clipPath:open}]:[{opacity:0},{opacity:1}],title?285:170,title?22:70)
+ }
+ for(const el of roster.querySelectorAll('.planRow')){
+  move(el,[{opacity:.55},{opacity:1}],220)
+ }
+ const show=move(incoming,[{clipPath:closed,opacity:.35},{clipPath:open,opacity:1}],390);
+ const finish=()=>{if(endTransition===clean)clean()};
+ show.onfinish=finish;
+ show.oncancel=finish
+}
+
 let swipe;
 main.addEventListener('touchstart',ev=>{
  swipe=ev.touches.length===1&&ev.target.closest('.hero')&&!ev.target.closest('button')?ev.touches[0]:null
@@ -678,7 +752,7 @@ main.addEventListener('touchend',ev=>{
  if(!swipe||!ev.changedTouches.length)return;
  const t=ev.changedTouches[0],x=t.clientX-swipe.clientX,y=t.clientY-swipe.clientY;
  swipe=null;
- if(pick<4&&Math.abs(x)>55&&Math.abs(x)>Math.abs(y)*1.8){pick=(pick+(x<0?1:3))%4;render()}
+ if(pick<4&&Math.abs(x)>55&&Math.abs(x)>Math.abs(y)*1.8){chooseDay((pick+(x<0?1:3))%4,x<0?1:-1)}
 },{passive:true});
 
 function guide(){modal('План на 8 дней',`<p>Иди по кругу A, B, C, D через день. При пропуске продолжай с очередной буквы. Беги в разговорном темпе. Активности между силовыми можно записать через «Вне зала».</p>${scheduleView()}
@@ -933,7 +1007,7 @@ ${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${bo
 }
 
 function options(){
-modal('Настройки',`<small>Flashdragon · Версия 8</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
+modal('Настройки',`<small>Flashdragon · Версия 9</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
 ${btn('guide','Программа и прибавка веса','secondary')}
 ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное сохранение','secondary')}<p>Нажми «Облачное сохранение», чтобы подключить GitHub. Независимую копию можно сохранить в «Файлы».</p>
 ${btn('report','Отчёт за месяц','primary')}
@@ -1262,7 +1336,7 @@ case 'deload':modal('Начать разгрузку?',`<p>Следующая с
 case 'early':case 'undoEarly':early=a==='early'?today():'';dialog.close();render();break;
 case 'guide':guide();dialog.scrollTop=0;break;
 case 'close':dialog.close();break;
-case 'pick':pick=n;render();if(ev.detail===0)main.querySelector('.cycle .on')?.focus({preventScroll:true});break;
+case 'pick':chooseDay(n);if(ev.detail===0)main.querySelector('.cycle .on')?.focus({preventScroll:true});break;
 case 'info':info(n);break;
 case 'demo':info(n,true);break;
 case 'phase':showFrame(n);break;
