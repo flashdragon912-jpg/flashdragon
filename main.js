@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-10');
+  const c=await caches.open('flashdragon-pwa-11');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -515,6 +515,9 @@ function advice(e,plan,d=null){
  if(!p)return null;
  const w=p.week,day=d?.day||today(),low=easy(w),rir=k===4?4:2;
  const manual=why=>({title:'Подбери вес по разминке',why});
+ const feedback=liveSignal(e,d);
+ if(feedback?.hold)return {active:true,title:'Сверь нагрузку',why:feedback.text};
+ if(feedback)return {active:true,title:'Подходы начаты',why:feedback.text};
  const history=past(e,d).filter(l=>l.i===plan&&l.day<=day);
  const regular=history.filter(l=>!easy(phaseOf(l)?.week));
  if(d&&checkIn(d).energy===1)return manual('Сегодня мало сил. Не повышай вес. Если не восстановился, отдохни.');
@@ -524,8 +527,10 @@ function advice(e,plan,d=null){
   const kg=Math.floor(base*f/2.5)*2.5;
   return kg>0?{kg,title:'Снизить нагрузку',why}:manual(why)
  };
+ if(p.reset)return manual('После перерыва начни легче и оцени запас.');
  if(!prev){
   if(last)return manual('Пока есть только облегчённые записи. Начни с лёгкого веса.');
+  if(statusSignals(day,sorted(),d).low)return manual('Две непростые тренировки подряд. Сверь самочувствие перед стартом.');
   const kg=num(e.weight);
   if(!(kg>0))return manual('Запиши рабочие подходы и запас. Можно указать стартовый вес в настройках.');
   return low?light(kg,w===13?.85:.95,'Лёгкая неделя. Оцени вес после разминки.'):
@@ -533,7 +538,7 @@ function advice(e,plan,d=null){
  }
  const base=num(prev.sets[0].w);
  if(!(base>0)||prev.sets.some(s=>num(s.w)!==base)||prev.lift.r.includes('/'))return manual('В записи разные веса или лесенка. Выбери нагрузку по ощущениям.');
- const failed=l=>l.sets.some(s=>num(s.r)<Number(l.lift.r.split('–')[0])||s.z.trim()!==''&&num(s.z)<(easy(phaseOf(l)?.week)?Math.max(rir,3):rir));
+ const failed=l=>l.sets.some(s=>num(s.r)<Number(l.lift.r.split('–')[0])||s.z.trim()!==''&&num(s.z)<(floorFor(e,phaseOf(l)?.week)));
  if(days(day,prev.day)>21||p.reset)return manual('После перерыва начни легче и оцени запас.');
  if(low)return light(base,w===13 ? .85 : .95,'От последнего рабочего веса '+fmt(base)+' кг. Оставь '+(k===4?'минимум 4':reserve(w))+' повтора в запасе.');
  if(!regular.length)return manual('Пока есть только облегчённые записи. Начни с лёгкого веса.');
@@ -545,10 +550,14 @@ function advice(e,plan,d=null){
  if(signals.low||trend?.falling){
   return manual(signals.low?'Мало сил или две непростые тренировки подряд. Не повышай вес. Проверь самочувствие перед стартом.':'На двух похожих занятиях подряд снизилось число повторов. Проверь восстановление перед прибавкой.')
  }
+ if(prev.sets.some(s=>!s.z.trim()))return {kg:base,title:'Ориентир без прибавки',why:'Не везде указан запас. Сверь вес на разминке и отметь запас по возможности.'};
+ if(e.n>prev.lift.n)return {kg:base,title:'Сначала новый объём',why:'По плану теперь '+e.n+' подх. вместо '+prev.lift.n+'. Не повышай одновременно и вес.'};
  const qualified=l=>l&&l.sets.length===l.lift.n&&!l.lift.r.includes('/')&&l.sets.every(s=>num(s.w)===base&&num(s.r)>=Math.max(+e.r,Number(l.lift.r.split('–').at(-1)))&&s.z.trim()!==''&&num(s.z)>=rir);
  const second=regular[1];
  if(k!==4&&qualified(prev)&&qualified(second)&&e.n<=prev.lift.n&&days(day,prev.day)>0&&days(prev.day,second.day)>0&&days(prev.day,second.day)<=21&&base<=1997.5&&base>=25&&last===prev)
   return {kg:base+2.5,title:'Можно прибавить 2,5 кг',why:'Две полные тренировки с '+fmt(base)+' кг и запасом минимум 2 повтора. '+(trend?'Повторы за сопоставимые тренировки — '+trend.totals.join(' → ')+'. ':'')+'Прибавка по самочувствию.'};
+ if(k!==4&&(!second||days(prev.day,second.day)>21||!qualified(second)||days(prev.day,second.day)<=0))return {kg:base,title:'Ориентир по истории',why:'Для прибавки нужны два полных занятия на этом весе с нужными повторами и запасом. Пока такого подтверждения нет.'};
+ if(k!==4&&last!==prev)return {kg:base,title:'После лёгкой недели',why:'Сначала проверь прошлый рабочий вес на обычной тренировке.'};
  return {kg:base,title:'Ориентир по истории',why:k===4?'Лёгкий присед. Сохрани запас не менее 4 повторов.':'Сохрани вес, если хватает запаса. Отмечай запас в каждом подходе для расчёта прибавки.'}
 }
 
@@ -594,7 +603,7 @@ if(up)window.scrollTo(0,0);
 tick();
 }
 function suggestion(a,i=null){
-  if(!a)return '';
+  if(!a||a.active&&i!==null)return '';
   return `<div class="suggestion"><div class="row"><strong>${a.title}</strong>${a.kg?`<b>${fmt(a.kg)} кг</b>`:''}</div>
   <p>${a.why}</p>${a.kg&&i!==null?btn('usekg','Подставить '+fmt(a.kg)+' кг','secondary',i)+btn('ignoreKg','Выберу вес сам','text',i):''}</div>`
 }
@@ -925,7 +934,7 @@ const a=!hidden&&mainIndex(d.i,i)>=0?advice(e,d.i,d):null;
 const time=e.unit==='мин', cardio=time||e.unit==='км', prev=past(e,d)[0];
 return `<section class="box ex"><div class="exTitle"><span>${String(i+1).padStart(2,"0")}</span><div class="row"><h3>${forms.has(canonical(e.name))?btn('demo','<span>'+esc(e.name)+'<small>'+ic('frame')+'Техника</small></span>','demo',i):esc(e.name)}</h3><span class="tag" style="flex:none;max-width:48%">${esc(target(e))}</span></div></div>
 <div class="muted">${esc(noteFor(e,a))}</div>
-${hidden?btn('restoreKg','Вернуть подсказку веса','text',i):suggestion(a,i)}
+<div id="hint${i}">${hidden?btn('restoreKg','Вернуть подсказку веса','text',i):suggestion(a,i)}</div>
 ${prev?`<div class="tight">Было · ${prev.sets.map(s=>esc(result(s,e))).join(' · ')}</div>`:''}
 <div class="set"><span>№</span><span>${time?'':esc(e.unit)}</span><span>${unitLabel(e)}</span><span>${cardio?'':'Запас'}</span><span>Готово</span></div>
 ${e.sets.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span>${j+1}</span>
@@ -933,6 +942,7 @@ ${time?'<span></span>':field(i,j,'w',s.w,(hidden?'–':a?(j<e.n&&a.kg?fmt(a.kg):
 ${field(i,j,'r',s.r,e.distance?'мин':e.r.split('/')[j]||e.r.split('–')[0],'Число повторов или минут')}
 ${cardio?'<span></span>':field(i,j,'z',s.z,'–','Запас')}
 <button class="check" aria-label="Готово, подход ${j+1}" aria-pressed="${s.ok}" data-a="mark" data-v="${i},${j}">${ic('check')}</button></div>`).join('')}
+<div id="cue${i}" aria-live="polite">${liveNote(e,d)}</div>
 <div class="row">${btn('more','+ Подход','text',i)}${e.sets.length>1&&!time?btn('repeat','Повторить вес','text',i):''}</div></section>`
 }).join('')}
 ${btn('extra',ic('plus')+'Добавить упражнение','secondary')}
@@ -952,7 +962,7 @@ if(s.ok&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
  b.animate?.([{transform:'scale(.83)'},{transform:'scale(1.09)'},{transform:'none'}],{duration:275,easing:'ease-out'});
  $('#counter').animate?.([{opacity:.4},{opacity:1}],220)
 }
-b.parentNode.classList.toggle('done',s.ok);b.setAttribute('aria-pressed',s.ok);
+refreshHint(i);b.parentNode.classList.toggle('done',s.ok);b.setAttribute('aria-pressed',s.ok);
 if(!d.edit&&d.i<4){restSpan=db.rest;db.until=s.ok&&db.rest?Date.now()+1000*db.rest:0;tick()}
 $('#counter').textContent=counter();$('.track i').style.width=donePct(d)+'%';save()
 }
@@ -1021,7 +1031,7 @@ ${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${bo
 }
 
 function options(){
-modal('Настройки',`<small>Flashdragon · Версия 10</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
+modal('Настройки',`<small>Flashdragon · Версия 11</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
 ${btn('guide','Программа и прибавка веса','secondary')}
 ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное сохранение','secondary')}<p>Нажми «Облачное сохранение», чтобы подключить GitHub. Независимую копию можно сохранить в «Файлы».</p>
 ${btn('report','Отчёт за месяц','primary')}
@@ -1062,9 +1072,9 @@ function coachData(){
    const short=list.filter(s=>num(s.r)<target).length;
    return {low,short,floor,missing:list.filter(s=>!s.z.trim()).length,n:list.length,goal:e.n,name:e.name}
  }
- const c=check(latest),prior=logs.find(l=>l.day<latest.day),before=prior&&check(prior);
- const flag=x=>x&&(x.low>=2||x.short>=2);
- const repeated=age(latest)<=7&&flag(c)&&flag(before)&&days(latest.day,prior.day)<=7;
+ const c=check(latest);
+ 
+ const repeated=statusSignals(now,logs).twoHard;
  const notes=[];
  if(age(latest)>14)notes.push('Больше двух недель без записей. Сверь дневник перед возвращением к плану.');
  if(easy(phase?.week))notes.push('По плану нагрузка ниже. Сравнение с обычной неделей пропускаем.');
@@ -1089,7 +1099,8 @@ function coachData(){
    const earlier=prev.flatMap(({t})=>sets(t)).filter(t=>num(t.r)>=num(s.r));
    row.pr=earlier.length>0&&earlier.every(t=>num(t.w)<num(s.w));
    if(easy(phaseOf(l)?.week))return {...row,info:'Сниженная нагрузка по плану'};
-   const usable=prev.filter(({x})=>!easy(phaseOf(x)?.week)&&days(l.day,x.day)<=42);
+   if(e.r.includes('/'))return {...row,info:'Лесенка · сравнение с обычными подходами пропущено'};
+   const usable=prev.filter(({x,t})=>!t.r.includes('/')&&!easy(phaseOf(x)?.week)&&days(l.day,x.day)<=42);
    const match=usable.find(({t})=>sets(t).some(t=>num(t.w)===num(s.w)));
    if(match){
     const reps=Math.max(...sets(match.t).filter(t=>num(t.w)===num(s.w)).map(t=>num(t.r)));
@@ -1143,9 +1154,11 @@ function intent(text){
  return mode
 }
 const subjects=[
- ['жим с паузой',/пауз/,2,0],['лёгкий присед',/легк\S* присед/,3,1],
- ['жим гантелей сидя',/гантел\S* сидя/,1,1],['наклонный жим',/наклон|жим\S* гантел/,0,3],
- ['жим',/жим|жать|жму|жал|пожал|скамь/,0,0],['присед',/присед|присел|присест|прис[яе]д/,1,0],
+ ['жим с паузой',/жим\S* с пауз|пауз\S* жим|жим\S* .*пауз/,2,0],['лёгкий присед',/легк\S* присед/,3,1],
+ ['жим гантелей сидя',/гантел\S* сидя/,1,1],['наклонный жим',/наклонн|жим\S* гантел/,0,3],
+ ['жим',/(?:^| )(?:жим|жать|жму|жал|пожал(?: |$)|скамь)/,0,0],['присед',/присед|присел|присест|прис[яе]д/,1,0],
+ ['махи',/махи|махо|сторон/,1,3],['сгибание ног',/сгибан\S* ног/,1,2],['разгибание ног',/разгибан\S* ног/,3,2],
+ ['задняя дельта',/задн\S* дельт|разведен/,3,3],['руки на блоке',/разгибан\S* рук/,3,4],['молотки',/молот/,2,4],['ez',/сгибан\S* с|ez|ез гриф/,0,4],
  ['тяга сверху',/верхн\S* блок|вертикал/,2,1],['горизонтальная тяга',/горизонт|нижн\S* блок/,2,2],
  ['гантель',/тяг\S* гантел|одной рук/,0,2],['становая',/станов|дедлифт|потянул|(?:^| )тяну|(?:^| )тяг/,3,0],
  ['подтягивания',/подтяг|турник|подтян/,0,1],['брусья',/брусь/,2,3]
@@ -1153,9 +1166,8 @@ const subjects=[
 function reply(question){
  const q=question.toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim();
  const d=coachData();
- if(!d)return 'Для разбора нужна хотя бы одна сохранённая силовая.';
- if(/болит|болят|боль|боли|травм|головокруж|онем|прострел|тошнит|колет|забол|потемн|хруст/.test(q))return 'По дневнику нельзя оценить симптомы. Останови упражнение, обратись к врачу за оценкой. При острых или сильных симптомах обратись за срочной помощью.';
- if(/максимум|одноповтор|1пм|на раз|проходк|отказ|стероид|фарм|тестостерон/.test(q))return 'Могу показать записанные рекорды. Максимальную попытку и тренировки до отказа я не назначаю.';
+ const extra=extraAnswer(q,question,d);if(extra)return extra;
+ if(!d&&!/мои цели|силовые цели|моя цель/.test(q))return 'Для разбора нужна хотя бы одна сохранённая силовая. План можно посмотреть по кнопке «План на сегодня».';
  if(/мои цели|силовые цели|моя цель|мои силовые цели/.test(q)){
  const t=goalProfile()?.rows||[];
  return t.some(Boolean)?t.map((g,i)=>g?keyLifts[i].name+' · '+(i===3?'+':'')+fmt(g.kg)+' кг × '+g.reps:'').filter(Boolean).join('\n'):'Добавь вес и повторы в блоке «Силовые цели».'
@@ -1176,7 +1188,7 @@ const group=[/спин/,/груд/,/ног|бедр/,/станов/,/плеч|д
  const follow=/^(а |и |почему|сколько|что насчет|как насчет|подробнее|сравни|можно |какой вес|прибав)/.test(q);
  const sub=found||((follow||/рекорд|прогресс|рабочий вес/.test(q))&&group<0?subjects.find(s=>s[0]===lastTopic):null);
  let mode=/разгруз|устал|отдых|тяжело|восстан/.test(q)?'recovery':/рекорд|лучши/.test(q)?'records':/объем|подход|сколько сет|за неделю/.test(q)?'volume':/прибав|добав|повыс|вешать|рабочий вес|какой вес|поставить|накину|скинуть вес|сколько жать/.test(q)?'weight':found&&/сколько|в прошлый раз|прогресс|динамик/.test(q)?'progress':intent(q);
- if(!mode&&follow&&lastMode)mode=lastMode;
+ if(!mode&&follow&&lastMode&&lastMode!=='goals')mode=lastMode;
  if(!mode&&(sub||group>=0))mode=sub||group===0?'progress':'volume';
  if(/плато|засто/.test(q))mode='progress';
  if(!mode)return 'Не уверен, что понял. Умею сравнивать записи, считать подходы и объяснять план. Спроси, например, «Как идёт присед?» или «Сколько подходов на спину за неделю?»';
@@ -1201,7 +1213,7 @@ if(mode==='schedule'){
   const recentStatus=statusSignals(today(),d.logs);
   if(recentStatus.twoTired&&!easy(p.week))return week+'. Дважды подряд отмечено мало сил. Проверь восстановление. В «Моей неделе» можно рассмотреть разгрузку.';
   const nextLow=[4,8,13].find(n=>n>=p.week);
-  return week+'. '+(easy(p.week)?'Сейчас нагрузка снижена.':'Ближайшее снижение нагрузки — неделя '+nextLow+'.')+'\n'+date(l.day)+' · '+notes.join(' ')+'\nЗаписи не показывают качество сна и самочувствие. Если усталость не проходит, обсуди нагрузку с тренером.'
+  return week+'. '+(easy(p.week)?'Сейчас нагрузка снижена.':'Ближайшее снижение нагрузки — неделя '+nextLow+'.')+'\n'+date(l.day)+' · '+notes.join(' ')+'\n'+recoverySummary(weeklyStats(d.logs))+' Если усталость не проходит, обсуди нагрузку с тренером.'
  }
  if(mode==='volume'){
   const count=from=>history.filter(x=>days(today(),x.day)>=from&&days(today(),x.day)<from+7).reduce((a,x)=>a+x.sets.length,0);
@@ -1236,7 +1248,7 @@ if(mode==='schedule'){
  };
  return exercise.name+' · за 30 дней\n'+recent.slice(0,4).map(x=>date(x.day)+(easy(phaseOf(x)?.week)?' · легче':'')+'\n'+summary(x)).join('\n\n')+'\n\n'+(trend?'Самый тяжёлый подход в последний раз — '+trend.score+'. '+trend.info.replace(/\.$/,'')+'.':'Показано до четырёх последних тренировок.')+(recent.length===1?' Для сравнения за месяц нужна ещё одна тренировка.':'')
 }
-const prompts=['Как идёт жим?','Как прошла неделя?','Есть плато в жиме?','Мои цели','Сколько на спину за неделю?','Когда разгрузка?','Что дальше?','Мой рекорд в приседе?'];
+const prompts=['Как идёт жим?','План на сегодня','Сравни спину','Рекорд в жиме на 5 повторов?','Как прошла неделя?','Есть плато в жиме?','Мои цели','Сколько на спину за неделю?','Когда разгрузка?','Что дальше?','Мой рекорд в приседе?'];
 function coachTalk(){
  modal('Спроси тренера','<small>Офлайн · ответы по дневнику. Распознаю темы и считаю по правилам. Диалог хранится до перезагрузки.</small><div class="askList">'+prompts.map((t,i)=>btn('prompt',t,'secondary',i)).join('')+'</div><div class="messages" role="log"></div><form id="askCoach"><input id="question" aria-label="Вопрос тренеру" placeholder="Например, как идёт тяга?" maxlength="240" autocomplete="off">'+btn('ask',ic('arrow')+'<span>Спросить</span>','primary')+'</form>'+(coachData()?.logs.some(l=>days(today(),l.day)<30)?btn('brief','Сводка для ChatGPT','secondary'):'')+btn('clearChat','Очистить диалог','text'));
  showTalk()
@@ -1279,7 +1291,7 @@ function statusSignals(day,logs,draft){
   if(!l)return false;
   const e=l.items.find(x=>x.name===plans[l.i].ex[0].name&&x.unit==='кг');
   if(!e||e.r.includes('/'))return false;
-  const floor=easy(phaseOf(l)?.week)?3:2;
+  const floor=floorFor(e,phaseOf(l)?.week);
   const sets=e.sets.filter(s=>s.ok);
   return sets.filter(s=>s.z.trim()&&num(s.z)<floor).length>=2||sets.filter(s=>num(s.r)<num(e.r.split('–')[0])).length>=2
  };
@@ -1444,23 +1456,200 @@ function weeklyCard(data){
  ${btn('deload','Рассмотреть разгрузку','secondary')}${btn('skipEasy','Оставить текущий план','text')}</div>`:''}</section>`
 }
 
+// Coach 3. No new storage or network calls.
+const atlas=plans.slice(0,4).flatMap((p,i)=>p.ex.map((e,j)=>({i,j,e})));
+const findMove=(i,j)=>atlas.findIndex(t=>t.i===i&&t.j===j);
+const rowsFor=({e,i},day=today(),draft=null)=>past(e,draft).filter(l=>l.i===i&&l.day<=day);
+const labelKg=(e,w)=>(e.unit==='+ кг'?'+':'')+fmt(w)+' кг';
+const floorFor=(e,w)=>e.name===plans[3].ex[1].name||w===13?4:easy(w)?3:2;
+function liveSignal(e,d){
+ if(!d||d.edit||d.i>=4||!e.sets||!plans[d.i].ex.some(x=>x.name===e.name))return null;
+ const matches=e.sets.map((s,i)=>({s,i})).filter(({s})=>s.ok);
+ if(!matches.length)return null;
+ if(e.r.includes('/'))return {hold:false,text:'Лесенка. Сверяй повторы со ступенью, сохраняй запас. Вес выбираешь вручную.'};
+ const floor=floorFor(e,phaseOf(d)?.week);
+ let missing=0,short=0,low=0;
+ for(const {s,i} of matches){
+  if(!valid(s,e))return {hold:true,text:'Проверь данные отмеченного подхода.'};
+  const aim=Number(e.r.includes('/')?e.r.split('/')[i]:e.r.split('–')[0]);
+  if(aim&&num(s.r)<aim)short++;
+  if(!s.z.trim())missing++;
+  else if(num(s.z)<floor)low++;
+ }
+ const facts=[short?'Ниже плана по повторам — '+short:'',low?'Запас меньше '+floor+' — '+low:''].filter(Boolean).join('. ');
+ if(facts)return {hold:true,text:facts+'. Не повышай вес. '+(matches.length<e.n?'Перед следующим подходом оцени технику и запас. Если тяжело, снизь вес или закончи упражнение.':'Отметь, что было трудно. Не добавляй подходы ради цифры.')};
+ if(checkIn(d).energy===1)return {hold:true,text:'Отмечено мало сил. Не повышай нагрузку.'};
+ return {hold:false,text:missing?'Запас не указан в '+missing+' из '+matches.length+' подходов. Оставь пустым, если не уверен.':matches.length>=e.n?'План по подходам выполнен. Запас сохранён.':'В пределах плана. Ориентир по запасу — от '+floor+' повт.'}
+}
+function liveNote(e,d){
+ const sig=liveSignal(e,d);
+ if(!sig)return '';
+ return '<div class="cue'+(sig.hold?' warn':'')+'"><strong>'+e.sets.filter(s=>s.ok).length+' / '+e.n+'</strong><span>'+esc(sig.text)+'</span></div>'
+}
+function refreshHint(i){
+ const d=db.draft,e=d?.items[i],slot=$('#cue'+i);
+ if(!slot||!e||d.edit)return;
+ slot.innerHTML=liveNote(e,d);
+ const hint=$('#hint'+i);
+ if(!hint||d.ignored?.[i]||mainIndex(d.i,+i)<0)return;
+ const a=advice(e,d.i,d);
+ hint.innerHTML=suggestion(a,+i);
+ if(a)e.sets.forEach((s,j)=>{
+  const field=$('[data-field="'+i+','+j+',w"]');
+  if(field)field.placeholder=j<e.n&&a.kg?fmt(a.kg):'–'
+ })
+}
+function planPreview(){
+ const draft=db.draft;
+ if(draft?.edit||draft?.i===4)return '';
+ const i=draft?.i??next(),p=phaseOf(draft)||period(),items=draft?.items||exs(i,p);
+ const moves=items.map((e,j)=>({e,j})).filter(({e,j})=>mainIndex(i,j)>=0&&e.name===plans[i].ex[j]?.name);
+ if(!moves.length)return '';
+ const prior=lastGym(),sameDay=!draft&&prior?.day===today();
+ const heading=draft?'В работе':sameDay?'Дальше по циклу':'Перед тренировкой';
+ return '<article class="box tactics"><div class="row"><small>'+heading+' · '+letter(i)+'</small><small>'+phaseTitle(p.week)+'</small></div>'+
+ moves.map(({e,j})=>{
+  const off=draft?.ignored?.[j],a=off?null:advice(e,i,draft),h=rowsFor({e,i},draft?.day||today(),draft);
+  const recent=h.filter(l=>!easy(phaseOf(l)?.week)&&!l.lift.r.includes('/')).slice(0,2);
+  const evidence=recent.map(l=>'<div class="evidence"><b>'+date(l.day)+'</b><span>'+l.sets.map(s=>esc(fmt(num(s.w))+'×'+num(s.r))).join(' · ')+'</span><small>Запас · '+l.sets.map(s=>s.z.trim()?num(s.z):'—').join(' / ')+'</small></div>').join('');
+  return '<div class="tactic"><h2>'+esc(e.name)+'</h2><div class="scheme">'+esc(target(e))+'<span>Запас от '+floorFor(e,p.week)+'</span></div>'+
+  (a?'<strong>'+(a.kg?fmt(a.kg)+' кг · ':'')+esc(a.title)+'</strong><details><summary>Почему так?</summary><p>'+esc(a.why)+'</p>'+evidence+(recent.length?'<small>Последние обычные занятия в этом движении. Прочерк — нет данных.</small>':'')+'</details>':'<small>'+(off?'Вес выбираешь сам':'Вес вручную · сверь план и разминку')+'</small>')+'</div>'
+ }).join('')+
+ (sameDay?'<p>Сегодня уже есть запись. Это предварительный план, к дню занятия он обновится.</p>':'')+
+ btn('toPlan',draft?'Вернуться к тренировке':'Посмотреть день '+letter(i)+' '+ic('next'),'secondary',i)+'</article>'
+}
+// Pair only actual sets at an identical repetition count. Never extrapolate to a max.
+function evidence28(t,chosenRep=0){
+ const history=rowsFor(t).filter(l=>days(today(),l.day)<56);
+ const ranges=[0,1].map(n=>history.filter(l=>Math.floor(days(today(),l.day)/28)===n));
+ const byRep=ranges.map(rows=>{
+  const m=new Map();
+  for(const l of rows){
+   if(easy(phaseOf(l)?.week)||l.lift.r.includes('/'))continue;
+   for(const s of l.sets){
+    const r=num(s.r),kg=num(s.w),old=m.get(r);
+    if(!old||old.kg<kg)m.set(r,{r,kg,day:l.day,z:s.z.trim()?num(s.z):null})
+   }
+  }
+  return m
+ });
+ const options=[...new Set(byRep.flatMap(m=>[...m.keys()]))].sort((a,b)=>a-b);
+ const both=options.filter(r=>byRep.every(m=>m.has(r)));
+ const chosen=chosenRep||both.at(-1)||[...byRep[0].keys()][0]||options[0];
+ const [a,b]=byRep.map(m=>m.get(chosen));
+ const delta=a&&b?+(a.kg-b.kg).toFixed(3):null;
+ const caution=a&&b?(a.z===null||b.z===null?'Запас указан не везде.':a.z<b.z?'Сейчас запас меньше. Учитывай разницу в усилии.':a.z>b.z?'Сейчас запас больше.':'Запас одинаковый.'):'Для сравнения нужен подход на столько же повторений в обоих периодах.';
+ return {ranges,options,chosen,a,b,delta,caution}
+}
+const diff28=x=>x.delta===null?'—':x.delta===0?'Тот же вес':(x.delta>0?'+':'')+fmt(x.delta)+' кг';
+function detail28(idx,r=0){
+ const t=atlas[idx];if(!t)return;
+ const x=evidence28(t,r),vals=[x.a,x.b];
+ const high=Math.max(1,...vals.map(s=>s?.kg||0));
+ const choose='<label>Упражнение<select id="fdMove">'+atlas.map(({i,e},n)=>'<option value="'+n+'" '+(n===idx?'selected':'')+'>'+letter(i)+' · '+esc(e.name)+'</option>').join('')+'</select></label>';
+ const reps=x.options.length?'<label>Повторов в одном подходе<select id="fdReps" data-idx="'+idx+'">'+x.options.map(n=>'<option '+(x.chosen===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':'';
+ const result=x.chosen?'<div class="delta">'+diff28(x)+' · '+x.chosen+' повт.</div>'+vals.map((s,k)=>'<div class="pair"><small>'+(k?'Предыдущие':'Последние')+' 28 дней</small><strong>'+(s?labelKg(t.e,s.kg):'—')+'</strong><div><i style="width:'+100*(s?.kg||0)/high+'%"></i></div><small>'+(s?date(s.day)+' · запас '+(s.z??'—'):'Такого подхода нет')+'</small></div>').join('')+'<p>'+x.caution+'</p>':'<p>Пока нет обычных подходов за 56 дней.</p>';
+ const attr=t.e.unit==='+ кг'?' Считаю только дополнительный вес.':'';
+ modal('Сравнение', '<div class="pairForm">'+choose+reps+result+'<small>Самый тяжёлый подход на выбранное число повторов. Пропускаю разгрузку, облегчённые недели и лесенку. Число подходов может отличаться.'+attr+'</small>'+btn('close','Закрыть','secondary')+'</div>');
+ dialog.scrollTop=0
+}
+function compareDeck(){
+ const ids=[[0,0],[1,0],[3,0],[0,1],[0,2],[2,1],[2,2]].map(a=>findMove(...a));
+ const rows=ids.map(idx=>{
+  const t=atlas[idx],x=evidence28(t);
+  if(!x.options.length)return '';
+  return btn('compare28','<span>'+t.e.name+'<small>'+(x.delta===null?'Пока нет сравнения':x.chosen+' повт. · '+labelKg(t.e,x.b.kg)+' → '+labelKg(t.e,x.a.kg))+'</small></span><b>'+diff28(x)+'</b>'+ic('next'),'deltaRow',idx)
+ }).join('');
+ return '<section class="box v2"><h2>Сила за 28 дней</h2><p>Сравнение с предыдущими 28 днями при одинаковых повторах. Нажми на движение, чтобы выбрать повторы и сверить запас.</p>'+rows+btn('compare28','Все упражнения '+ic('next'),'secondary',0)+'</section>'
+}
+
+// Local question handlers for exact loads, repetitions, follow-ups and plan rationale.
+function extraAnswer(q,raw,d){
+ const found=subjects.find(s=>s[1].test(q));
+ const follow=/^(а |и |на |при |почему|за |сколько|что насчет|сравни|когда|можно|какой|прибав|вес|осталось|до цели)/.test(q);
+ const sub=found||(follow&&!/спин|груд|ног|рук|плеч|восстан|сон|устал/.test(q)?subjects.find(s=>s[0]===lastTopic):null);
+ if(/болит|болят|болел|травм|головокруж|онем|прострел|тошнит|колет|забол|потемн|хруст|болев|больно|(?:^| )бол(?:ь|и|ью|ях|ей)(?: |$)|потерял сознание|резк\S* дискомфорт/.test(q))return 'По дневнику нельзя оценить симптомы. Останови упражнение, обратись к врачу за оценкой. При острых или сильных симптомах обратись за срочной помощью.';
+ if(/максимум|одноповтор|1 ?пм|1 ?rm|на раз(?: |$)|проходк|отказ|стероид|фарм|тестостерон/.test(q))return 'Могу показать записанные рекорды. Максимальную попытку и тренировки до отказа я не назначаю.';
+ if(/тяг\S* (?:штанг|гриф)|тяг\S* в наклон|тяг\S* с упор|жим\S* ног|румынск|сумо|мертв\S* тяг|узк\S* хват/.test(q))return 'Это отдельный вариант упражнения. Сравнение в чате доступно для движений из программы. Проверь дополнительные упражнения в «Истории».';
+ if(/перед тренировк|план на сегодня|что сегодня по плану/.test(q)){
+  const dr=db.draft;
+  if(dr?.edit||dr?.i===4)return 'Сейчас открыта другая запись. Вернись к разделу «Тренировка».';
+  const i=dr?.i??next(),p=phaseOf(dr)||period(),list=dr?.items||exs(i,p);
+  return letter(i)+' · '+phaseTitle(p.week)+'\n'+list.map((e,j)=>{
+   const a=mainIndex(i,j)>=0&&!dr?.ignored?.[j]?advice(e,i,dr):null;
+   return e.name+' · '+target(e)+(a?'\n'+(a.kg?fmt(a.kg)+' кг · ':'')+a.why:'')
+  }).join('\n')
+ }
+ if(/бег|пробеж|бежал|бегал/.test(q)){
+  const n=/недел/.test(q)?7:30;
+  const runs=sorted().filter(l=>l.i===4&&l.day<=today()&&days(today(),l.day)<n).flatMap(l=>l.items.filter(e=>e.unit==='км'&&e.name===plans[4].ex[0].name).flatMap(e=>e.sets.filter(s=>s.ok&&num(s.w)>0)));
+  const km=runs.reduce((a,s)=>a+num(s.w),0),minutes=runs.reduce((a,s)=>a+num(s.r),0);
+  const pace=km?Math.round(minutes*60/km):0;
+  return 'Бег за '+n+' дней · '+(km?fmt(+km.toFixed(2))+' км за '+minutes+' мин. Средний темп '+Math.floor(pace/60)+':'+String(pace%60).padStart(2,'0')+' мин/км.':'пробежек не записано.')+' По этим данным нельзя установить причину изменения силовых.'
+ }
+ if(!d)return '';
+ if(/спин/.test(q)&&/сравн|прогресс|динамик|вырос|сильнее|лучше/.test(q)){
+  return 'Спина · два периода по 28 дней. Сравниваю реальные подходы, а не размер мышц.\n'+[[0,1],[0,2],[2,1],[2,2]].map(a=>pairAnswer(atlas[findMove(...a)])).join('\n')
+ }
+ if(/жим|присед|станов|подтяг/.test(q)&&[/жим/,/присед/,/станов/,/подтяг/].filter(x=>x.test(q)).length>1)return '';
+ if(!sub&&/прибав|поставить|какой вес|больше вес/.test(q))return 'Для какого упражнения? Назови движение, например «Какой вес поставить в приседе?»';
+ if(!sub)return '';
+ const [, ,i,j]=sub,t=atlas[findMove(i,j)];
+ if(!t)return '';
+ const e=t.e,h=rowsFor(t);
+ const saveMode=(m,s)=>{lastTopic=sub[0];lastMode=m;return s};
+ const rep=+(q.match(/(?:^| )(?:на |по )?(\d{1,2}) (?:раз|повт)/)?.[1]||q.match(/(?:^| )на (\d{1,2})$/)?.[1]||0);
+ const kg=raw.toLowerCase().replace(',','.').match(/(?:^|\s)(\d{1,4}(?:\.\d+)?)\s*(?:кг|kg|килограмм)/);
+ const load=kg?Number(kg[1]):null;
+ const recent=/недел/.test(q)?7:/месяц|30 дн/.test(q)?30:0;
+ if(/до цели|сколько осталось|близко к цели|достиг.*цел/.test(q)){
+  const k=keyLifts.indexOf(e),g=goalProfile()?.rows[k];
+  if(!g)return saveMode('goals',e.name+' · для этого движения цель не задана.');
+  const best=h.flatMap(l=>l.sets).filter(s=>num(s.r)>=g.reps).sort((a,b)=>num(b.w)-num(a.w))[0];
+  return saveMode('goals',e.name+' · цель '+labelKg(e,g.kg)+' × '+g.reps+'. '+(best?'Лучший подход '+result(best,e)+'. '+(num(best.w)>=g.kg?'Цель достигнута.':'Разница '+fmt(+(g.kg-num(best.w)).toFixed(3))+' кг. Это расстояние до цели, не прибавка на следующую тренировку.'):'Пока нет подхода на столько повторов.'))
+ }
+ if(/сравни|28 дн|за два месяца|за 2 месяц/.test(q)&&!kg)return saveMode('progress',pairAnswer(t,rep));
+ if(/постав|прибав|вешать|добавить|повысить|почему|поднять вес|накинуть|рабочий вес|какой вес|больше вес/.test(q)&&!/почему.*(упал|пад|плато|засто)|устал|отдых|тяжело|сон|спал|самочувств/.test(q)){
+  const dr=db.draft;
+  if(dr&&(dr.i!==i||dr.edit||dr.items[j]?.name!==e.name))return saveMode('weight','Открыта другая запись. После сохранения пересчитаю ориентир.');
+  if(dr?.ignored?.[j])return saveMode('weight','Подсказка отключена для этого упражнения. Можно вернуть её в тренировке.');
+  const ex=dr?.items[j]||exs(i)[j],a=advice(ex,i,dr);
+  if(!a)return saveMode('weight',e.name+' · '+target(ex)+'. Вес выбираешь вручную. '+(h.length?'Прошлая запись · '+date(h[0].day)+' · '+h[0].sets.map(s=>result(s,e)).join(' / '):'Пока нет записей.'));
+  const proof=h.filter(x=>!easy(phaseOf(x)?.week)&&!x.lift.r.includes('/')).slice(0,2).map(l=>date(l.day)+' · '+l.sets.map(s=>result(s,e)).join(' / '));
+  return saveMode('weight',e.name+' · '+target(ex)+'\n'+(d.repeated?'Сейчас не предлагаю прибавку. ':'')+(a.kg?fmt(a.kg)+' кг · ':'')+a.title+'. '+a.why+(proof.length?'\nОбычные занятия\n'+proof.join('\n'):''))
+ }
+ if((rep||load!==null)&&!/сколько подход|могу ли|можно ли|стоит ли|план|сегодня сделать/.test(q)){
+  const matches=h.filter(l=>!recent||days(today(),l.day)<recent).flatMap(l=>l.sets.filter(s=>(!rep||num(s.r)===rep)&&(load===null||num(s.w)===load)).map(s=>({s,day:l.day})));
+  const latest=/когда|последн|прошл/.test(q);
+  if(!latest)matches.sort((a,b)=>num(b.s.w)-num(a.s.w)||num(b.s.r)-num(a.s.r));
+  const top=matches[0];
+  return saveMode('records',e.name+' · '+(load!==null?labelKg(e,load)+' ':'')+(rep?'на '+rep+' повт. ':'')+(recent?'за '+recent+' дней ':'за всё время ')+(top?'\n'+(latest?'Последний':'Лучший')+' подход · '+date(top.day)+' · '+result(top.s,e):'· такого подхода нет.'))
+ }
+ return ''
+}
+function pairAnswer(t,r=0){
+ const x=evidence28(t,r);
+ return t.e.name+' · '+(x.delta===null?'за два периода по 28 дней нет пары с одинаковыми повторами'+(r?' ('+r+')':'')+'.':x.chosen+' повт. · '+labelKg(t.e,x.b.kg)+' → '+labelKg(t.e,x.a.kg)+' за 28 дней ('+diff28(x)+'). '+x.caution)
+}
+
 function coachPage(){
  shownDay=today();
  const data=coachData();
- const title=top('Тренер','<span class="localCoach">'+ic('coach')+' Тренер 2.0</span>');
- if(!data)return '<div class="narrow">'+title+sectionHead(2,'Дневник тренировок','Первый разбор')+goalCards()+'<div class="box stack"><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div>';
+ const title=top('Тренер','<span class="localCoach">'+ic('coach')+' Тренер 3.0</span>');
+ if(!data)return '<div class="narrow">'+title+sectionHead(2,'Дневник тренировок','Первый разбор')+btn('talk',ic('coach')+' Спроси тренера','primary talkBtn')+planPreview()+goalCards()+'<div class="box stack"><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div>';
  const {latest,phase,notes,repeated,streak,order,session,lifts,groups,recent,previous}=data;
  const max=Math.max(1,...groups.flatMap(g=>[g.count,g.prior]));
  const rows=list=>list.map(r=>`<div class="coachLift"><div><strong>${esc(r.name)}</strong><b>${r.score}</b></div><small>${r.pr?'<em>Рекорд веса</em> ':''}${esc(r.info)}</small></div>`).join('');
  return `<div class="narrow coach">${title}<div class="stack">
  ${sectionHead(latest.i,'Разбор · '+date(latest.day),titleFor(latest))}
  ${btn('talk',ic('coach')+' Спроси тренера '+ic('arrow'),'primary talkBtn')}
+ ${planPreview()}
  <article class="box stack coachHero"><div class="coachStamp">День ${letter(latest.i)}${phase?' · '+phaseTitle(phase.week):''}</div>
  <h2>${repeated?'Проверь восстановление':'Итоги тренировки'}</h2>
  <div class="coachNums"><div><b>${marked(latest).length}</b><small>Подходы</small></div><div><b>${latest.items.length}</b><small>Упражнения</small></div><div><b>${session.filter(s=>s.pr).length}</b><small>Рекорды</small></div></div>
  ${notes.map(t=>'<p>'+esc(t)+'</p>').join('')}${recoveryText(latest)?'<small>'+recoveryText(latest)+'</small>':''}${repeatAnalysis(latest)}
  <div class="row"><small>${streak}<br>${order?'Дальше по циклу':'Порядок менялся. Далее'} · ${letter(next())}</small>${btn('weeks','План '+ic('next'),'secondary')}</div></article>
- ${weeklyCard(data)}${goalCards()}${trendList()}
+ ${weeklyCard(data)}${compareDeck()}${goalCards()}${trendList()}
  ${session.length?`<section class="box"><h2>Последняя силовая</h2>${rows(session)}<details><summary>Как сравниваем</summary><p>Берём самый тяжёлый подход, при равном весе — больше повторов. Ищем тот же вес или число повторов в том же дне A–D за 6 недель. Недели 4, 8 и 13 пропускаем. Рекорд — вес выше всех прошлых при таком же или большем числе повторов. Первая запись не считается рекордом. Для подтягиваний и брусьев учитываем только добавочный вес.</p></details></section>`:''}
  <section class="box"><h2>Подходы за 7 дней</h2><p>Силовых за 7 дней — ${recent.n}. За предыдущие 7 — ${previous.n}.</p>
  ${groups.length?'<div class="legend"><span>Сейчас</span><span>Неделей ранее</span></div>':'<p>За две недели нет записей с весами.</p>'}
@@ -1524,7 +1713,7 @@ document.addEventListener('input',ev=>{
 const el=ev.target,d=db.draft;
 if(!d)return;
 if(el.dataset.field){
-const [i,j,k]=el.dataset.field.split(',');d.items[i].sets[j][k]=el.value
+const [i,j,k]=el.dataset.field.split(',');d.items[i].sets[j][k]=el.value;if(d.items[i].sets[j].ok)refreshHint(+i)
 }else if(['day','body','note'].includes(el.id)){d[el.id]=el.value}else return;
 save()
 });
@@ -1536,6 +1725,8 @@ if((el.id==='fdEnergy'||el.id==='fdSleep')&&db.draft){
  if(!recoveryText(db.draft))delete db.draft.checkIn;
  recoveryOpen=true;save();render();return
 }
+if(el.id==='fdMove')detail28(+el.value);
+if(el.id==='fdReps')detail28(+el.dataset.idx,+el.value);
 if(el.id==='period')report(el.value);
 if(el.id==='choose'){chosen=el.value;minReps=1;render()}
 if(el.id==='reps'){minReps=+el.value;render()}
@@ -1544,6 +1735,8 @@ document.addEventListener('click',async ev=>{
 const b=ev.target.closest('button[data-a]');if(!b)return;
 const {a,v=''}=b.dataset,n=+v,d=db.draft;
 switch(a){
+case 'compare28':detail28(n);break;
+case 'toPlan':if(!db.draft&&plans[n])pick=n;tab=0;render(true);break;
 case 'weekReport':weeklyView(n);break;
 case 'goals':editGoals();break;
 case 'goalsSave':storeGoals();break;

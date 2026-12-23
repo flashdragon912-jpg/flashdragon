@@ -620,3 +620,36 @@ nav button.on svg{color:#ff5b50}
 .dayTabs.weekChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .weekChoices button[data-a="weekReport"]{padding:5px 1px;min-height:44px}
 @media(max-width:365px){.dayTabs.weekChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.tactics,.pairForm,.cue,.deltaRow{overflow-wrap:anywhere;min-width:0}
+.coach .tactics,.tactics{margin-block:0;background:linear-gradient(125deg,#2c1c1c 0,#171719 48%);border-top:2px solid #ec392d}
+.tactics>.row{gap:10px;align-items:flex-start}
+.tactics>.row small{font-size:.76rem;line-height:1.35;color:#ddd}
+.tactics>.row small:last-child{text-align:right}
+.tactic{margin:14px 0}
+.tactic+.tactic{padding-top:15px;border-top:1px solid #ffffff20}
+.tactic h2,.delta{font:550 1.65rem/1.1 var(--display);text-transform:uppercase;letter-spacing:-.02em}
+.tactic .scheme{display:flex;align-items:center;gap:12px;font:550 2rem/1.2 var(--display);margin-block:10px}
+.scheme span{background:#ffffff10;font:600 .85rem/1.1 system-ui;padding:7px 10px;border-radius:6px;color:#ddd}
+.tactic strong,.cue,.tactic p,.tactics p{font-size:.9rem;line-height:1.45}
+.tactic summary{color:#ff887d;font-size:.92rem;padding:13px 0}
+.tactic .evidence{display:grid;gap:4px;padding-block:12px;border-top:1px solid #ffffff22;font-size:.88rem}
+.tactics .secondary,.v2>.secondary,.pairForm .secondary{width:100%;margin-top:10px}
+.cue{background:#ffffff0b;display:flex;align-items:baseline;gap:10px;padding:12px;margin:9px 0;border-radius:7px;color:#ddd;font-size:.85rem}
+.cue strong{white-space:nowrap;color:white}
+.cue.warn{border-left:3px solid #ff584a;background:#451f1d}
+.v2 .deltaRow{width:100%;display:grid;grid-template-columns:1fr auto 16px;align-items:center;gap:8px;text-align:left;background:none;border-top:1px solid #ffffff21;padding:14px 0;border-radius:0;font-size:.91rem;line-height:1.3}
+.v2 .deltaRow:first-of-type{margin-top:14px}
+.deltaRow b{font-size:.84rem;font-variant-numeric:tabular-nums}
+.deltaRow small{display:block;font-weight:400;margin-top:3px}
+.deltaRow svg{width:16px;height:16px}
+.pairForm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.pairForm label,.pairForm select{width:100%;min-width:0;max-width:100%}
+.pairForm select{font-size:1rem;text-overflow:ellipsis}
+.pair{display:grid;grid-template-columns:1fr auto;gap:6px}
+.pair>div,.pair>small:last-child{grid-column:1/-1}
+.pair>div{height:8px;border-radius:6px;overflow:hidden;background:#ffffff14}
+.pair i{display:block;height:100%;background:#ff493c}
+.pair+.pair i{background:#aaa}
+.pairForm p{margin:0;line-height:1.45}
+@media(max-width:365px){.deltaRow b{max-width:68px}.tactic .scheme{font-size:1.7rem}.cue{display:block}.cue strong{display:block;margin-bottom:4px}}
