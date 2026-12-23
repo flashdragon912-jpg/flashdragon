@@ -163,7 +163,7 @@ async function cacheFD(){
  try{
   if(!navigator.serviceWorker)return;
   await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
-  const c=await caches.open('flashdragon-pwa-11');
+  const c=await caches.open('flashdragon-pwa-12');
   offlineFD=!!await c.match(new URL('./index.html',location.href).href);
   document.querySelectorAll('.fdready').forEach(el=>el.textContent=readyText())
  }catch{}
@@ -1031,7 +1031,7 @@ ${records.map(l=>`<div class="entry row"><span>${date(l.day)}</span><strong>${bo
 }
 
 function options(){
-modal('Настройки',`<small>Flashdragon · Версия 11</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
+modal('Настройки',`<small>Flashdragon · Версия 12</small>${btn('weeks','План на 13 недель','secondary')}${btn('kgFD','Стартовые веса','secondary')}${btn('rest',ic('timer')+restName(),'secondary')}
 ${btn('guide','Программа и прибавка веса','secondary')}
 ${offlineView()}<h3>Твои данные</h3>${btn('cloud','Облачное сохранение','secondary')}<p>Нажми «Облачное сохранение», чтобы подключить GitHub. Независимую копию можно сохранить в «Файлы».</p>
 ${btn('report','Отчёт за месяц','primary')}
@@ -1636,13 +1636,14 @@ function coachPage(){
  shownDay=today();
  const data=coachData();
  const title=top('Тренер','<span class="localCoach">'+ic('coach')+' Тренер 3.0</span>');
- if(!data)return '<div class="narrow">'+title+sectionHead(2,'Дневник тренировок','Первый разбор')+btn('talk',ic('coach')+' Спроси тренера','primary talkBtn')+planPreview()+goalCards()+'<div class="box stack"><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div>';
+ const talkButton=btn('talk',ic('coach')+' Спроси тренера '+ic('arrow'),'primary talkBtn');
+ if(!data)return '<div class="narrow coach">'+title+'<div class="stack">'+sectionHead(2,'Дневник тренировок','Первый разбор')+talkButton+planPreview()+goalCards()+'<div class="box stack"><p>Сохрани силовую тренировку. Здесь появятся результаты, запас повторений и подходы по мышечным группам.</p><small>Разбор по правилам работает офлайн. Отчёт можно отправить вручную.</small>'+btn('tab',db.draft?'Продолжить':'К тренировке','primary',0)+'</div></div></div>';
  const {latest,phase,notes,repeated,streak,order,session,lifts,groups,recent,previous}=data;
  const max=Math.max(1,...groups.flatMap(g=>[g.count,g.prior]));
  const rows=list=>list.map(r=>`<div class="coachLift"><div><strong>${esc(r.name)}</strong><b>${r.score}</b></div><small>${r.pr?'<em>Рекорд веса</em> ':''}${esc(r.info)}</small></div>`).join('');
  return `<div class="narrow coach">${title}<div class="stack">
  ${sectionHead(latest.i,'Разбор · '+date(latest.day),titleFor(latest))}
- ${btn('talk',ic('coach')+' Спроси тренера '+ic('arrow'),'primary talkBtn')}
+ ${talkButton}
  ${planPreview()}
  <article class="box stack coachHero"><div class="coachStamp">День ${letter(latest.i)}${phase?' · '+phaseTitle(phase.week):''}</div>
  <h2>${repeated?'Проверь восстановление':'Итоги тренировки'}</h2>
