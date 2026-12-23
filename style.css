@@ -579,3 +579,44 @@ nav button.on svg{color:#ff5b50}
  .editionHome .cycle button{transition:border-color .2s,box-shadow .2s}
  .editionHome .cycle button.on:after{animation:colorIn .22s}
 }
+
+.v2,.v2detail,.checkin{overflow-wrap:anywhere;min-width:0}
+.v2 h2{font:550 1.4rem/1.1 var(--display);letter-spacing:-.02em;text-transform:uppercase}
+.v2>.row{gap:7px;margin-bottom:9px}
+.v2>.row .secondary{width:auto;min-height:42px;padding:8px 13px;font-size:.86rem;background:#343438;border-radius:10px}
+.v2>.row svg{width:15px;height:15px}
+.v2 p,.v2detail p,.checkin p{margin:8px 0 0;color:#ddd;line-height:1.45;font-size:.9rem}
+.v2 small,.v2detail small,.checkin small,.v2line small{color:#bbb;line-height:1.44;font-size:.8rem}
+.v2>.row+small{color:#ddd}
+.v2offer{background:linear-gradient(130deg,#321b1c,#191719);border-left:3px solid var(--red);margin-top:14px;padding:14px;border-radius:6px}
+.v2offer .secondary{margin-top:14px}
+.v2offer .text,.suggestion [data-a="ignoreKg"]{width:100%;margin:4px 0 0;background:none;color:#ccc;font-size:.86rem}
+.v2line,.goalLine{padding:14px 0;border-top:1px solid #ffffff20}
+.v2line:first-child{border:0}
+.v2 h2+.v2line{margin-top:12px}
+.v2line strong,.goalLine strong{font-size:.93rem;font-weight:650}
+.v2nums,.goalLine b{font:500 1.35rem/1.3 var(--display);letter-spacing:.012em;color:#fff;font-variant-numeric:tabular-nums}
+.v2nums{margin:5px 0}
+.v2nums small{display:inline-block;font:500 .78rem -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.goalLine b{font-size:1.15rem;white-space:nowrap}
+.goalTrack{height:5px;background:#393939;border-radius:5px;margin:9px 0;overflow:hidden}
+.goalTrack i{display:block;height:100%;background:var(--red)}
+.v2grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.goalEdit{border-top:1px solid #333;padding-top:12px}
+#goalError{color:#ff877f}
+.v2detail,.checkin{border-top:1px solid #ffffff22}
+.checkin{border-bottom:1px solid #ffffff22}
+.v2detail summary,.checkin summary{font-size:.93rem;display:flex;align-items:center;gap:8px;list-style:none;padding:11px 0}
+.checkin summary{flex-wrap:wrap}
+.v2detail summary::-webkit-details-marker,.checkin summary::-webkit-details-marker{display:none}
+.v2detail summary:after,.checkin summary:after{content:'+';color:#ff6257;margin-left:auto}
+.v2detail[open] summary:after,.checkin[open] summary:after{content:'−'}
+.checkin[open]{padding-bottom:13px}
+.checkin p{font-size:.81rem;margin:0 0 10px;color:#bbb}
+.checkin select{font-size:1rem}
+.coach .v2{margin-block:0}
+.narrow:not(.coach)>.v2{margin:14px 0}
+@media(prefers-reduced-motion:no-preference){.goalTrack i{transform-origin:left;animation:growBar .4s ease-out}}
+.dayTabs.weekChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.weekChoices button[data-a="weekReport"]{padding:5px 1px;min-height:44px}
+@media(max-width:365px){.dayTabs.weekChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
